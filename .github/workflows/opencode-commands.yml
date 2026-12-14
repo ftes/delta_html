@@ -19,7 +19,7 @@ jobs:
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association) &&
       (contains(github.event.comment.body || github.event.review.body || github.event.issue.body || '', '/agent') ||
         (github.event_name == 'issues' && contains(github.event.issue.title, '/agent')))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -40,7 +40,7 @@ jobs:
   reply:
     needs: gate
     if: needs.gate.outputs.fork == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       pull-requests: write
@@ -53,7 +53,7 @@ jobs:
   command:
     needs: gate
     if: needs.gate.outputs.run == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
       group: opencode-command-${{ needs.gate.outputs.number }}
@@ -95,7 +95,7 @@ jobs:
           cache: "false"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           package-manager-cache: false
       - run: mix quill.setup
       - uses: ftes/ci/opencode@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32

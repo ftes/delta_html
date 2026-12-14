@@ -1,6 +1,6 @@
 # Contributing
 
-Use the Elixir and Erlang versions in [`.tool-versions`](.tool-versions) and Node.js 24.15+
+Use the Elixir and Erlang versions in [`.tool-versions`](.tool-versions) and Node.js 26
 with npm for the Quill reference tests.
 
 ```sh

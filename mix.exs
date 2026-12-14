@@ -47,7 +47,7 @@ defmodule DeltaHtml.MixProject do
       {:lazy_html, "~> 0.1.13"},
       {:nodejs, "~> 3.2", only: :test},
       {:stream_data, "~> 1.0", only: :test},
-      {:ex_doc, "~> 0.34", only: [:dev, :test], runtime: false},
+      {:ex_doc, "~> 0.40", only: [:dev, :test], runtime: false},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:styler, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
