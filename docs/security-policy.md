@@ -11,9 +11,8 @@ attribute names come from the renderer or your plugins.
 - Color and background accept a single token of up to 64 bytes: a hex color,
   an alphabetic name or a numeric RGB(A) or HSL(A) function. The browser
   interprets the color; extra declarations and URLs are excluded.
-- Mentions render as plain text using a string `denotationChar` and a nonempty
-  string or integer `id`. Malformed mentions and other embeds (including images,
-  videos and formulas) are skipped before formatting.
+- Embeds, including mentions, are skipped before formatting unless you register
+  a renderer for their Delta key.
 
 ## Custom plugins
 

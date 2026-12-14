@@ -36,10 +36,11 @@ defmodule DeltaHtml.PropertiesTest do
     end
   end
 
-  property "text and mentions survive HTML escaping without creating elements" do
+  property "text and plugin output survive HTML escaping without creating elements" do
     check all(text <- text(), id <- text()) do
-      ops = [%{"insert" => text}, %{"insert" => %{"mention" => %{"denotationChar" => "@", "id" => id}}}]
-      assert [{"p", [], [content]}] = ops |> to_html() |> LazyHTML.from_fragment() |> LazyHTML.to_tree()
+      ops = [%{"insert" => text}, %{"insert" => %{"mention" => id}}]
+      plugins = [{:embed, "mention", fn value, _ -> "@" <> value end}]
+      assert [{"p", [], [content]}] = ops |> to_html(plugins: plugins) |> LazyHTML.from_fragment() |> LazyHTML.to_tree()
       assert content == text <> "@" <> id
     end
   end
@@ -67,7 +68,7 @@ defmodule DeltaHtml.PropertiesTest do
     assert to_html([%{"insert" => "X", "attributes" => attrs}, %{"insert" => "\n", "attributes" => block}]) == "<p>X</p>"
   end
 
-  test "header, color and mention values keep the supported formats" do
+  test "header and color values keep the supported formats" do
     for n <- 1..6, level <- [n, to_string(n)] do
       assert to_html([%{"insert" => "X\n", "attributes" => %{"header" => level}}]) == "<h#{n}>X</h#{n}>"
     end
@@ -76,8 +77,6 @@ defmodule DeltaHtml.PropertiesTest do
       assert to_html([%{"insert" => "X", "attributes" => %{"color" => color}}]) ==
                ~s(<p><span style="color: #{color};">X</span></p>)
     end
-
-    assert to_html([%{"insert" => %{"mention" => %{"denotationChar" => "@", "id" => 42}}}]) == "<p>@42</p>"
   end
 
   test "invalid attributes do not swallow text or affect later lines" do
@@ -107,7 +106,7 @@ defmodule DeltaHtml.PropertiesTest do
     end
   end
 
-  test "malformed mentions and empty inserts are skipped before formatting" do
+  test "unregistered embeds and empty inserts are skipped before formatting" do
     for insert <- ["", %{"mention" => nil}, %{"mention" => %{}}, %{"mention" => %{"id" => %{}, "denotationChar" => "@"}}] do
       assert to_html([%{"insert" => insert, "attributes" => %{"italic" => true}}, %{"insert" => "\n"}]) == "<p></p>"
     end

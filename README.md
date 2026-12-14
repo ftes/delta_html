@@ -90,13 +90,13 @@ See the [Quill parity notes](docs/quill-parity.md) for intentional differences.
 
 ## Plugins
 
-The default `quill-mention` plugin renders the denotation character and ID, e.g.
-`@42`. To show a display name instead, register a renderer for the same Delta key:
+All embeds are opt-in. For example, to display names from `quill-mention`,
+register a renderer for the `mention` key:
 
 ```elixir
 mention = fn
   %{"value" => name}, _attrs when is_binary(name) -> name
-  value, attrs -> DeltaHtml.Plugins.mention(value, attrs)
+  _, _ -> nil
 end
 
 DeltaHtml.to_html(delta, plugins: [{:embed, "mention", mention}])

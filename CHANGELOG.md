@@ -8,17 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Apply block formatting to the line ending at each newline, even in multiline inserts. Normalize CRLF and CR line breaks.
 - Preserve list boundaries when checklists skip indentation levels or return to an earlier level.
-- Skip malformed mentions and unsupported embeds without leaving empty formatting or link wrappers.
+- Skip unsupported embeds without leaving empty formatting or link wrappers.
 - Ignore out-of-range heading and indentation levels and prevent formatting values from introducing extra CSS declarations.
 - Apply the configured link fallback to empty destinations such as `https://`.
 
 ### Added
-- Register custom embeds and inline or block formats per render with `plugins:`. Override the default `quill-mention` renderer to customize mention labels.
+- Register custom embeds and inline or block formats per render with `plugins:`.
 - Added structured HexDocs guides (`docs/`) with grouped ExDoc navigation for getting started, rendering options, security policy, and Quill parity notes.
 - Added a concise "30 Seconds" quickstart section to README for first-time users.
 - Added explicit documentation of the Quill + Delta storage workflow (store Delta, rehydrate editor, render HTML for web/email output).
 
 ### Changed
+- **Breaking:** Mentions no longer render automatically. Register `{:embed, "mention", callback}` to render them.
 - Require Elixir 1.18 or later. Invalid document shapes and edit operations now raise `ArgumentError`.
 - Improved ExDoc configuration with guide grouping and source references for clearer hexdocs.pm output.
 - Tightened README opening paragraph so the HexDocs landing page states concrete workflow/value immediately.

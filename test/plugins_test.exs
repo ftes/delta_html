@@ -5,27 +5,29 @@ defmodule DeltaHtml.PluginsTest do
 
   doctest DeltaHtml.Plugins
 
-  test "mentions can be replaced or disabled without changing the default for other calls" do
+  test "mentions render only on calls that register a plugin" do
     mention = %{"denotationChar" => "@", "id" => 42, "value" => "Ada <L>"}
     ops = [%{"insert" => %{"mention" => mention}, "attributes" => %{"bold" => true}}, %{"insert" => "\n"}]
 
     label = fn %{"value" => value}, _ -> value end
     assert to_html(ops, plugins: [{:embed, "mention", label}]) == "<p><strong>Ada &lt;L&gt;</strong></p>"
     assert to_html(ops, plugins: [{:embed, "mention", fn _, _ -> nil end}]) == "<p></p>"
-    assert to_html(ops) == "<p><strong>@42</strong></p>"
+    assert to_html(ops) == "<p></p>"
   end
 
   test "custom inline embeds receive attributes and compose with mentions, formatting and lists" do
     badge = fn value, %{"label" => label} -> {"span", [{"title", label}], [value]} end
 
     ops = [
-      %{"insert" => %{"mention" => %{"denotationChar" => "+", "id" => "name"}}},
+      %{"insert" => %{"mention" => %{"value" => "Ada"}}},
       %{"insert" => %{"badge" => "<admin>"}, "attributes" => %{"italic" => true, "label" => "A\"B"}},
       %{"insert" => "\n", "attributes" => %{"list" => "bullet"}}
     ]
 
-    assert to_html(JSON.encode!(ops), plugins: [{:embed, "badge", badge}]) ==
-             ~s(<ul><li>+name<em><span title="A&quot;B">&lt;admin&gt;</span></em></li></ul>)
+    plugins = [{:embed, "mention", fn mention, _ -> mention["value"] end}, {:embed, "badge", badge}]
+
+    assert to_html(JSON.encode!(ops), plugins: plugins) ==
+             ~s(<ul><li>Ada<em><span title="A&quot;B">&lt;admin&gt;</span></em></li></ul>)
   end
 
   test "unknown or ambiguous embeds do not invoke callbacks or leave wrappers" do

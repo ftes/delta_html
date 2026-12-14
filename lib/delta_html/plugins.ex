@@ -18,7 +18,7 @@ defmodule DeltaHtml.Plugins do
 
   Format callbacks run in registration order after built-in formatting. Return
   the updated node, or `nil` to leave it alone. For embeds, the last registration
-  for a name wins, including over the default `"mention"` renderer.
+  for a name wins. Unregistered embeds are skipped.
 
   Plugins are trusted Elixir code. Strings are escaped as text, never inserted
   as raw HTML. Use fixed tag and attribute names and validate untrusted values,
@@ -33,18 +33,9 @@ defmodule DeltaHtml.Plugins do
           | {:inline, String.t(), (term(), node_value() -> node_value() | nil)}
           | {:block, String.t(), (term(), element() -> element() | nil)}
 
-  @doc "Default quill-mention renderer. Returns the denotation character and ID as text."
-  @spec mention(term(), map()) :: String.t() | nil
-  def mention(%{"denotationChar" => prefix, "id" => id}, _attrs)
-      when is_binary(prefix) and (is_integer(id) or (is_binary(id) and id != "")), do: "#{prefix}#{id}"
-
-  def mention(_, _), do: nil
-
   @doc false
   def registry(plugins) do
-    defaults = %{embeds: %{"mention" => {:embed, &mention/2}}, inline: [], block: []}
-
-    Enum.reduce(plugins, defaults, fn
+    Enum.reduce(plugins, %{embeds: %{}, inline: [], block: []}, fn
       {scope, name, fun}, registry when scope in [:embed, :block_embed] and is_binary(name) and is_function(fun, 2) ->
         put_in(registry, [:embeds, name], {scope, fun})
 

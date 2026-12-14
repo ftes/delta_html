@@ -275,7 +275,7 @@ defmodule DeltaHtmlTest do
              "<ul><li>b1</li><li>b2<ul><li>b2.1<ul><li>b2.1.1</li></ul></li></ul><ol><li>n1.1</li></ol></li></ul><ol><li>n1</li><li>n2<ol><li><ol><li>n2.1.1</li></ol></li></ol></li></ol>"
   end
 
-  test "placeholder" do
+  test "unregistered placeholders leave surrounding text intact" do
     assert to_html([
              %{"attributes" => %{"bold" => true}, "insert" => "Dear "},
              %{
@@ -292,7 +292,7 @@ defmodule DeltaHtmlTest do
              %{"attributes" => %{"bold" => true}, "insert" => ","},
              %{"insert" => "\nthank you.\n"}
            ]) ==
-             "<p><strong>Dear </strong><strong>+first_name</strong><strong>,</strong></p><p>thank you.</p>"
+             "<p><strong>Dear </strong><strong>,</strong></p><p>thank you.</p>"
   end
 
   test "color" do
@@ -462,15 +462,18 @@ defmodule DeltaHtmlTest do
              ~s(<h1 style="text-align: center;">Heading</h1>)
   end
 
-  test "mention with size and indent" do
-    assert to_html([
-             %{
-               "attributes" => %{"size" => "large"},
-               "insert" => %{"mention" => %{"denotationChar" => "+", "id" => "department"}}
-             },
-             %{"attributes" => %{"indent" => 1}, "insert" => "\n\n"}
-           ]) ==
-             ~s(<p style="padding-left: 2em;"><span style="font-size: 1.5em;">+department</span></p><p style="padding-left: 2em;"></p>)
+  test "inline embed with size and indent" do
+    assert to_html(
+             [
+               %{
+                 "attributes" => %{"size" => "large"},
+                 "insert" => %{"field" => "department"}
+               },
+               %{"attributes" => %{"indent" => 1}, "insert" => "\n\n"}
+             ],
+             plugins: [{:embed, "field", fn name, _ -> name end}]
+           ) ==
+             ~s(<p style="padding-left: 2em;"><span style="font-size: 1.5em;">department</span></p><p style="padding-left: 2em;"></p>)
   end
 
   test "quill_css mode uses classes for block attributes" do
