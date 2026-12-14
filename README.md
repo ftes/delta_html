@@ -15,7 +15,7 @@ edit in Quill and see the Delta, HTML source and Elixir preview side by side.
 
 ```elixir
 # 1) Add dependency
-# {:delta_html, "~> 0.6.0"}
+# {:delta_html, "~> 0.7.0"}
 
 # 2) Convert Quill Delta to HTML
 DeltaHtml.to_html([
