@@ -24,28 +24,30 @@ defmodule DeltaHtml.MixProject do
     ]
   end
 
-  # Run "mix help compile.app" to learn about applications.
-  def application do
-    [
-      extra_applications: [:logger]
-    ]
-  end
-
   def cli do
     [
-      preferred_envs: [precommit: :test, credo: :test, dialyzer: :test]
+      preferred_envs: [
+        setup: :test,
+        format: :test,
+        lint: :test,
+        check: :test,
+        precommit: :test,
+        credo: :test,
+        dialyzer: :test
+      ]
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:dev), do: ["lib", "dev"]
+  defp elixirc_paths(:test), do: ["lib", "dev", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp deps do
     [
-      {:lazy_html, "~> 0.1.10"},
+      {:lazy_html, "~> 0.1.13"},
       {:nodejs, "~> 3.2", only: :test},
       {:stream_data, "~> 1.0", only: :test},
-      {:ex_doc, "~> 0.34", only: :dev, runtime: false},
+      {:ex_doc, "~> 0.34", only: [:dev, :test], runtime: false},
       {:styler, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
@@ -54,7 +56,7 @@ defmodule DeltaHtml.MixProject do
 
   defp dialyzer do
     [
-      plt_add_apps: [:mix],
+      plt_add_apps: [:mix, :ex_unit],
       plt_file: {:no_warn, "priv/plts/project.plt"}
     ]
   end
@@ -62,8 +64,8 @@ defmodule DeltaHtml.MixProject do
   defp package do
     [
       licenses: ["MIT"],
-      links: %{"Github" => @source_url},
-      exclude_patterns: ~w(assets/node_modules priv/static/assets)
+      links: %{"GitHub" => @source_url, "Changelog" => "https://hexdocs.pm/delta_html/#{@version}/changelog.html"},
+      files: ~w(lib mix.exs README.md CHANGELOG.md LICENSE.md)
     ]
   end
 
@@ -95,13 +97,22 @@ defmodule DeltaHtml.MixProject do
 
   defp aliases do
     [
-      precommit: [
+      setup: ["deps.get", "quill.setup"],
+      lint: [
         "format --check-formatted",
         "compile --warnings-as-errors",
         "credo --strict",
-        "dialyzer",
-        "test --warnings-as-errors"
-      ]
+        "deps.unlock --check-unused",
+        "docs --warnings-as-errors",
+        # Compile only what Hex ships, using the already fetched, locked dependencies.
+        "cmd rm -rf tmp/hex-package",
+        "cmd mix hex.build --unpack --output tmp/hex-package",
+        "cmd cp mix.lock tmp/hex-package/",
+        "cmd --cd tmp/hex-package env MIX_ENV=prod MIX_DEPS_PATH=../../deps mix compile --warnings-as-errors",
+        "dialyzer"
+      ],
+      check: ["lint", "test --warnings-as-errors"],
+      precommit: ["check"]
     ]
   end
 end

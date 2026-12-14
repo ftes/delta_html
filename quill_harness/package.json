@@ -5,7 +5,7 @@
   "description": "Reference Quill renderer harness for delta_html tests",
   "type": "module",
   "dependencies": {
-    "jsdom": "16.7.0",
+    "jsdom": "31.3.0",
     "quill": "2.0.3"
   }
 }

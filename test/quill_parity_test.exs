@@ -9,6 +9,11 @@ defmodule DeltaHtml.QuillParityTest do
 
   setup_all do
     path = Path.expand("../quill_harness", __DIR__)
+
+    if !(System.find_executable("node") && File.dir?(Path.join(path, "node_modules"))) do
+      raise "Quill tests need Node.js and npm dependencies. Run `mix setup` or `mix test --exclude quill`."
+    end
+
     start_supervised!({NodeJS.Supervisor, path: path, pool_size: 1})
     :ok
   end
