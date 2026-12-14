@@ -46,9 +46,48 @@ defmodule DeltaHtml.PropertiesTest do
   end
 
   property "unsupported embeds leave no markup, even when formatted" do
-    check all(type <- member_of(~w(image video formula other)), value <- text()) do
+    check all(type <- member_of(~w(mention other)), value <- text()) do
       embed = %{"insert" => %{type => value}, "attributes" => %{"bold" => true, "link" => "https://example.org"}}
       assert to_html([%{"insert" => "A"}, embed, %{"insert" => "B\n"}]) == "<p>AB</p>"
+    end
+  end
+
+  property "media destinations must be absolute web URLs" do
+    check all(
+            type <- member_of(~w(image video)),
+            prefix <- member_of(["data:", "javascript:", "//", "/", "mailto:"]),
+            value <- text()
+          ) do
+      embed = %{"insert" => %{type => prefix <> value}, "attributes" => %{"italic" => true}}
+      assert to_html([%{"insert" => "a"}, embed, %{"insert" => "b"}]) == "<p>ab</p>"
+    end
+  end
+
+  property "image alt, code languages and formulas stay in their original nodes" do
+    check all(value <- text()) do
+      src = "https://example.org/a.png?x=1&y=2"
+
+      ops = [
+        %{
+          "insert" => %{"image" => src},
+          "attributes" => %{"alt" => value, "width" => 12, "height" => "1px", "onload" => value}
+        },
+        %{"insert" => %{"formula" => value}},
+        %{"insert" => "\n"},
+        %{"insert" => "a < b\n", "attributes" => %{"code-block" => value}}
+      ]
+
+      assert [
+               {"p", [], [{"img", [{"alt", ^value}, {"src", ^src}, {"width", "12"}], []}, {"span", [], [^value]}]},
+               {"pre", [{"data-language", ^value}], ["a < b\n"]}
+             ] = ops |> to_html() |> LazyHTML.from_fragment() |> LazyHTML.to_tree(sort_attributes: true)
+    end
+  end
+
+  test "malformed embeds leave no empty wrappers or block breaks" do
+    for type <- ~w(image video formula), value <- [false, nil, "", %{}, [], 2] do
+      embed = %{"insert" => %{type => value}, "attributes" => %{"bold" => true}}
+      assert to_html([%{"insert" => "a"}, embed, %{"insert" => "b"}]) == "<p>ab</p>"
     end
   end
 
@@ -56,7 +95,7 @@ defmodule DeltaHtml.PropertiesTest do
     invalid = one_of([constant(%{}), constant([]), constant(nil), constant(false), integer(-100..-1)])
 
     check all(value <- invalid, css <- boolean()) do
-      attrs = Map.new(~w(header indent align direction color background font size script list), &{&1, value})
+      attrs = Map.new(~w(header indent align direction color background font size script list code-block), &{&1, value})
       ops = [%{"insert" => "X", "attributes" => attrs}, %{"insert" => "\n", "attributes" => attrs}]
       assert to_html(ops, quill_css: css) == "<p>X</p>"
     end

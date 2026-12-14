@@ -3,7 +3,80 @@ defmodule DeltaHtml.PluginsTest do
 
   import DeltaHtml
 
+  alias DeltaHtml.Registry
+
   doctest DeltaHtml.Plugins
+  doctest Registry
+
+  test "extend an existing renderer and override it for one call in its original position" do
+    base = Registry.new()
+    font = Registry.fetch!(base, :inline, "font")
+
+    custom = fn
+      "brand", node -> {"span", [{"class", "brand"}], [node]}
+      other, node -> font.(other, node)
+    end
+
+    registry = Registry.register(base, {:inline, "font", custom})
+    ops = for name <- ~w(brand serif), do: %{"insert" => name, "attributes" => %{"font" => name, "bold" => true}}
+
+    assert to_html(ops, registry: registry) ==
+             ~s(<p><strong><span class="brand">brand</span></strong><strong><span style="font-family: serif;">serif</span></strong></p>)
+
+    assert to_html(ops, registry: registry, plugins: [{:inline, "font", fn _, _ -> nil end}]) ==
+             "<p><strong>brand</strong><strong>serif</strong></p>"
+
+    assert to_html(ops, registry: base) =~ "<strong>brand</strong>"
+  end
+
+  test "replacing an embed can change its scope or suppress it before formatting" do
+    image = %{"insert" => %{"image" => "https://example.org/a"}, "attributes" => %{"bold" => true}}
+    ops = [%{"insert" => "A"}, image, %{"insert" => "B"}]
+    registry = Registry.register(Registry.new(), {:block_embed, "image", fn _, _ -> {"figure", [], []} end})
+    assert to_html(ops, registry: registry) == "<p>A</p><figure></figure><p>B</p>"
+    assert_raise KeyError, fn -> Registry.fetch!(registry, :embed, "image") end
+    assert to_html(ops, plugins: [{:embed, "image", fn _, _ -> nil end}]) == "<p>AB</p>"
+  end
+
+  test "list renderers receive nested children and only real items get callbacks" do
+    plugins = [
+      {:block, "list", fn "bullet", {"li", _, body} -> {"li", [{"class", "real"}], body} end},
+      {:group, "list", fn "bullet", items -> {"ul", [{"class", "items"}], items} end}
+    ]
+
+    ops = [%{"insert" => "x\n", "attributes" => %{"list" => "bullet", "indent" => 1}}]
+
+    assert to_html(ops, plugins: plugins) ==
+             ~s(<ul class="items"><li><ul class="items"><li class="real">x</li></ul></li></ul>)
+  end
+
+  test "paragraphs, quotes and block attributes can be replaced" do
+    plugins = [
+      {:block, "paragraph", fn true, {"p", attrs, body} -> {"div", attrs, body} end},
+      {:block, "blockquote", fn true, {"p", attrs, body} -> {"aside", attrs, body} end},
+      {:attribute, "align", fn "center", :class -> "centered" end}
+    ]
+
+    ops = [%{"insert" => "A\n", "attributes" => %{"blockquote" => true, "align" => "center"}}, %{"insert" => "B"}]
+    assert to_html(ops, plugins: plugins, quill_css: true) == ~s(<aside class="centered">A</aside><div>B</div>)
+  end
+
+  test "custom groups stop at an ordinary line; code groups receive only text" do
+    plugins = [
+      {:group, "notice", fn true, lines -> {"aside", [], lines} end},
+      {:group, "code-block", fn "elixir", [{"p", [], body}] -> {"code", [], body} end}
+    ]
+
+    ops = [
+      %{"insert" => "A\nB\n", "attributes" => %{"notice" => true}},
+      %{"insert" => "\n"},
+      %{"insert" => "x", "attributes" => %{"bold" => true}},
+      %{"insert" => %{"formula" => "y"}},
+      %{"insert" => "\n", "attributes" => %{"code-block" => "elixir"}}
+    ]
+
+    assert to_html(ops, plugins: plugins) == "<aside><p>A</p><p>B</p></aside><p></p><code>x</code>"
+  end
 
   test "mentions render only on calls that register a plugin" do
     mention = %{"denotationChar" => "@", "id" => 42, "value" => "Ada <L>"}

@@ -5,8 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Render consecutive code lines in one `pre`, images as `img`, videos as standalone links and formula source as escaped text.
+- Register or replace built-ins with `DeltaHtml.Registry`, including list items, grouped blocks and block attributes.
+- Try editing Quill documents and comparing renderers in the [Livebook demo](https://github.com/ftes/delta_html/blob/main/notebooks/demo.livemd).
+
 ### Changed
-- Documented supported Delta values, CSS modes, link policies and plugin-only embeds in the README.
+- **Breaking:** HTTP(S) images now render by default and may load remote content. Override `image` with a callback returning `nil` to suppress them.
+- Registrations with the same scope and name now replace earlier callbacks instead of stacking. Use `DeltaHtml.Registry.fetch!/3` to extend a renderer.
+- Documented supported Delta values, CSS modes, link policies and embeds in the README.
 
 ## [0.6.0] — 2026-12-14
 ### Fixed

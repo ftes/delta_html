@@ -27,7 +27,7 @@ defmodule DeltaHtmlTest do
 
   test "unsupported embed is ignored instead of raising" do
     assert to_html([
-             %{"insert" => %{"image" => "https://example.com/a.png"}},
+             %{"insert" => %{"unknown" => "https://example.com/a.png"}},
              %{"insert" => "\n"}
            ]) ==
              "<p></p>"
@@ -36,7 +36,7 @@ defmodule DeltaHtmlTest do
   test "unsupported embed in a text line is skipped" do
     assert to_html([
              %{"insert" => "A"},
-             %{"insert" => %{"video" => "https://example.com/video"}},
+             %{"insert" => %{"unknown" => "https://example.com/video"}},
              %{"insert" => "B\n"}
            ]) ==
              "<p>AB</p>"
@@ -180,12 +180,12 @@ defmodule DeltaHtmlTest do
     refute html =~ "href=\"https://example.com?val=<test>&a=1&b=2\""
   end
 
-  test "malicious formula embed payload is dropped" do
+  test "formula source is escaped as text" do
     assert to_html([
              %{"insert" => %{"formula" => "</span><img src=x onerror=alert(1)>"}},
              %{"insert" => "\n"}
            ]) ==
-             "<p></p>"
+             "<p><span>&lt;/span&gt;&lt;img src=x onerror=alert(1)&gt;</span></p>"
   end
 
   test "malicious video embed payload in text line is dropped" do
@@ -195,6 +195,15 @@ defmodule DeltaHtmlTest do
              %{"insert" => "B\n"}
            ]) ==
              "<p>AB</p>"
+  end
+
+  test "video is a standalone escaped link, even when surrounded by code blocks" do
+    code = %{"insert" => "\n1 < 2\n", "attributes" => %{"code-block" => true}}
+    video = %{"insert" => %{"video" => "https://example.org/?a&b"}}
+    pre = "<pre data-language=\"plain\">\n\n1 &lt; 2\n</pre>"
+
+    assert to_html([code, video, code]) ==
+             pre <> ~s(<a href="https://example.org/?a&amp;b">https://example.org/?a&amp;b</a>) <> pre
   end
 
   test "malicious image embed payload is dropped" do

@@ -1,0 +1,112 @@
+<!-- livebook:{"file_entries":[{"type":"attachment","name":"main.js"}]} -->
+
+# DeltaHtml · From editor to HTML
+
+```elixir
+Mix.install([
+  {:delta_html, github: "ftes/delta_html", branch: "main"},
+  {:kino, "~> 0.19.1"}
+])
+```
+
+## Render a saved document
+
+This notebook follows the main branch. Start with the insert operations you
+would store from `quill.getContents()`. Move `header` from the newline to
+the first word and run the cell again. What changes?
+
+```elixir
+ops = [
+  %{"insert" => "Saturday at the pier"},
+  %{"insert" => "\n", "attributes" => %{"header" => 2}},
+  %{"insert" => "Meet at "},
+  %{"insert" => "08:30", "attributes" => %{"bold" => true}},
+  %{"insert" => " by the lighthouse.\n"}
+]
+
+html = DeltaHtml.to_html(ops)
+Kino.Layout.grid([Kino.HTML.new(html), Kino.Text.new(html)], columns: 2)
+```
+
+## Change the renderer, keep the document
+
+Make bold text look like a highlighter mark. The second renderer changes
+only the `bold` registration. Both renderers read the same JSON.
+
+```elixir
+alias DeltaHtml.Registry
+
+highlight = fn
+  true, node -> {"mark", [], [node]}
+  _, _ -> nil
+end
+
+registry = Registry.register(Registry.new(), {:inline, "bold", highlight})
+json = JSON.encode!(%{"ops" => ops})
+
+Kino.Layout.grid([
+  Kino.HTML.new(DeltaHtml.to_html(json)),
+  Kino.HTML.new(DeltaHtml.to_html(json, registry: registry))
+], columns: 2)
+```
+
+## Edit in Quill and render in Elixir
+
+Run this cell and try the **Code** example. Press Enter in the middle of
+a code line and inspect the HTML: one `pre` contains both lines. Switch
+to **Packing list**, indent an item, and compare the flat Delta with the
+nested list in the HTML. Toggle **Highlight bold** in the first example
+to change the preview without editing the source.
+
+This cell loads Quill 2.0.3 from jsDelivr in your browser. Open the notebook
+by URL or keep `files/main.js` beside `demo.livemd` when downloading it.
+Only DeltaHtml generates the HTML on the right.
+
+```elixir
+defmodule DeltaPlayground do
+  use Kino.JS
+  use Kino.JS.Live
+
+  @impl true
+  def init({ops, registry}, ctx), do: {:ok, assign(ctx, ops: ops, registry: registry)}
+
+  @impl true
+  def handle_connect(ctx), do: {:ok, ctx.assigns.ops, ctx}
+
+  @impl true
+  def handle_event("render", %{"ops" => ops, "highlight" => highlight}, ctx) do
+    opts = if highlight, do: [registry: ctx.assigns.registry], else: []
+    html = DeltaHtml.to_html(ops, opts)
+    send_event(ctx, ctx.origin, "html", html)
+    {:noreply, ctx}
+  end
+
+  asset "main.js" do
+    Kino.FS.file_path("main.js") |> File.read!()
+  end
+end
+
+Kino.JS.Live.new(DeltaPlayground, {ops, registry})
+```
+
+## Add a mention
+
+Your editor decides what a mention stores. Here the plugin reads only the
+display name and returns a tree. Try a name containing `<` or `&` and inspect
+the escaped HTML. Remove the plugin to see what happens to an unknown embed.
+
+```elixir
+mention = fn
+  %{"value" => name}, _attrs when is_binary(name) -> {"strong", [], ["@" <> name]}
+  _, _ -> nil
+end
+
+message = [
+  %{"insert" => "Captain: "},
+  %{"insert" => %{"mention" => %{"value" => "Ada & Sam"}}},
+  %{"insert" => "\n"}
+]
+
+result = DeltaHtml.to_html(message, plugins: [{:embed, "mention", mention}])
+Kino.Layout.grid([Kino.HTML.new(result), Kino.Text.new(result)], columns: 2)
+```

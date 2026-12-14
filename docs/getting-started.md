@@ -29,7 +29,11 @@ You can pass:
 Use string keys and insert operations, as returned by `quill.getContents()`.
 Edit operations (`retain` or `delete`) and invalid inserts such as numbers
 raise `ArgumentError`. Invalid JSON raises `JSON.DecodeError`.
-Embeds, including mentions, require a [plugin](rendering-options.md#plugins).
+Images, videos and formulas have built-in renderers. Other embeds, including
+mentions, require a [plugin](rendering-options.md#plugins).
+
+[Run the interactive Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fdelta_html%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd)
+to compare the same document under different renderers on the main branch.
 
 Each newline ends a block, including when it shares an insert with text.
 For example, `%{"insert" => "Title\n", "attributes" => %{"header" => 2}}`

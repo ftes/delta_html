@@ -4,8 +4,12 @@
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/delta_html/)
 [![License](https://img.shields.io/hexpm/l/delta_html.svg)](https://github.com/ftes/delta_html/blob/main/LICENSE.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/ftes/delta_html/ci.yml)](https://github.com/ftes/delta_html/actions/workflows/ci.yml)
+[![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fdelta_html%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd)
 
 Server-side renderer for Quill (Slab) [Delta](https://quilljs.com/docs/delta): keep Delta as your source of truth in storage, rehydrate Quill for editing, and render HTML for display surfaces (web UI, emails, PDFs).
+
+Try the [interactive notebook](https://github.com/ftes/delta_html/blob/main/notebooks/demo.livemd):
+edit in Quill and see the Delta, HTML source and Elixir preview side by side.
 
 ## 30-Second Start
 
@@ -75,6 +79,7 @@ Inline formats apply to content; block formats go on the terminating newline.
 | `link` | Explicit `http`, `https`, `mailto`, `tel`, `sms` by default | `<a>` (see below) |
 | `header` | Levels 1–6 | `<h1>`–`<h6>` |
 | `blockquote` | `true` | `<blockquote>` |
+| `code-block` | `true` (plain) or a nonempty language string | One `<pre data-language="…">` per run of code lines |
 | `list` | `ordered`, `bullet`, `checked`, `unchecked` | `<ol>` or `<ul>`; checklist state in `data-list` on `<li>` |
 | `align` | `center`, `right`, `justify` | `text-align` or `ql-align-*` |
 | `direction` | `rtl` | `direction: rtl` or `ql-direction-rtl` |
@@ -89,10 +94,21 @@ default. `link_sanitization: :strict` also blocks `tel` and `sms` and removes
 the anchor from blocked links, keeping the content. An empty string creates
 no anchor in either mode. See the [security policy](docs/security-policy.md).
 
-**Limitations.** Unknown formats and `code-block` have no built-in renderer;
-their text remains. Unregistered embeds (including `image`, `video`, `formula`
-and `mention`) are skipped. See [Quill parity](docs/quill-parity.md) for
-differences from `getSemanticHTML()`.
+**Code blocks.** The first line sets the language. Blank code lines and spacing
+are preserved. Inline formatting and inline embeds are omitted.
+
+### Embeds
+
+| Insert | Supported values | HTML |
+| --- | --- | --- |
+| `image` | Absolute HTTP(S) URL; optional `alt`, `width` and `height` attributes | Inline `<img>` |
+| `video` | Absolute HTTP(S) URL | Standalone `<a>` with the URL as text, not an iframe |
+| `formula` | Nonempty string | Inline `<span>` with escaped source, not typeset math |
+| `mention` and other custom embeds | Application plugin | Skipped unless registered |
+
+Unknown formatting leaves the text intact. For untrusted documents, consider
+[restricting remote images](docs/security-policy.md). See
+[Quill parity](docs/quill-parity.md) for differences from `getSemanticHTML()`.
 
 ## Plugins
 
@@ -109,8 +125,22 @@ DeltaHtml.to_html(delta, plugins: [{:embed, "mention", mention}])
 # => "<p>Ada</p>"
 ```
 
-Each call can register inline and block embeds or custom text and paragraph
-formats. See [rendering options](docs/rendering-options.md) for examples.
+To **replace** a built-in across multiple renders, start from the default registry:
+
+```elixir
+bold = fn
+  true, node -> {"b", [], [node]}
+  _, _ -> nil
+end
+
+registry = DeltaHtml.Registry.register(DeltaHtml.Registry.new(), {:inline, "bold", bold})
+DeltaHtml.to_html([%{"insert" => "Hi", "attributes" => %{"bold" => true}}], registry: registry)
+# => "<p><b>Hi</b></p>"
+```
+
+The registry is immutable. `plugins:` overrides it for one call. See
+[rendering options](docs/rendering-options.md) for extending a built-in and
+grouping adjacent lines.
 
 ## Alternatives
 
