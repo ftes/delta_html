@@ -1,10 +1,15 @@
-name: Elixir CI
+name: CI
+
+# Hex's workload identity matches this filename and the release environment.
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # A sync pushed with GITHUB_TOKEN needs an explicit CI dispatch.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -16,6 +21,7 @@ permissions:
 jobs:
   check:
     name: Check (${{ matrix.lane }})
+    if: ${{ !github.event.pull_request.draft && (github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

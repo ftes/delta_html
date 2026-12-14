@@ -20,6 +20,7 @@ defmodule DeltaHtml.MixProject do
       name: "DeltaHtml",
       source_url: @source_url,
       docs: docs(),
+      usage_rules: usage_rules(),
       aliases: aliases()
     ]
   end
@@ -47,6 +48,7 @@ defmodule DeltaHtml.MixProject do
       {:nodejs, "~> 3.2", only: :test},
       {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: [:dev, :test], runtime: false},
+      {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:styler, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
@@ -64,7 +66,7 @@ defmodule DeltaHtml.MixProject do
     [
       licenses: ["MIT"],
       links: %{"GitHub" => @source_url, "Changelog" => "https://hexdocs.pm/delta_html/#{@version}/changelog.html"},
-      files: ~w(lib mix.exs README.md CHANGELOG.md LICENSE.md)
+      files: ~w(lib mix.exs README.md CHANGELOG.md LICENSE.md usage-rules.md)
     ]
   end
 
@@ -94,6 +96,21 @@ defmodule DeltaHtml.MixProject do
     ]
   end
 
+  defp usage_rules do
+    [
+      skills: [
+        location: ".agents/skills",
+        build: [
+          "usage-rules": [
+            description:
+              "Use when looking up docs for Elixir, OTP or a dependency: `mix usage_rules.docs` and `mix usage_rules.search_docs`.",
+            usage_rules: [{:usage_rules, sub_rules: []}]
+          ]
+        ]
+      ]
+    ]
+  end
+
   defp aliases do
     [
       setup: ["deps.get", "quill.setup"],
@@ -102,6 +119,7 @@ defmodule DeltaHtml.MixProject do
         "format --check-formatted",
         "compile --warnings-as-errors",
         "credo --strict",
+        "usage_rules.sync --check",
         "deps.unlock --check-unused",
         "docs --warnings-as-errors",
         "dialyzer"
