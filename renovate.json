@@ -1,0 +1,6 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>ftes/renovate-config:elixir-lib"],
+  "constraints": {"erlang": "29"},
+  "enabledManagers": ["mix", "github-actions", "asdf", "mise", "custom.regex", "npm"]
+}
