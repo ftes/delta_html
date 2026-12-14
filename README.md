@@ -4,9 +4,10 @@
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/delta_html/)
 [![License](https://img.shields.io/hexpm/l/delta_html.svg)](https://github.com/ftes/delta_html/blob/main/LICENSE.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/ftes/delta_html/ci.yml)](https://github.com/ftes/delta_html/actions/workflows/ci.yml)
-[![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fdelta_html%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd)
 
 Server-side renderer for Quill (Slab) [Delta](https://quilljs.com/docs/delta): keep Delta as your source of truth in storage, rehydrate Quill for editing, and render HTML for display surfaces (web UI, emails, PDFs).
+
+[![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fdelta_html%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd)
 
 Try the [interactive notebook](https://github.com/ftes/delta_html/blob/main/notebooks/demo.livemd):
 edit in Quill and see the Delta, HTML source and Elixir preview side by side.
