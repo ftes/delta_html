@@ -12,13 +12,21 @@ defmodule DeltaHtml.Plugins do
     `LazyHTML.Tree` element. The usual inline formats apply to the result.
   * `:block_embed` has the same arguments but produces a standalone block.
     Either embed callback can return `nil` to skip the insert.
-  * `:inline` receives the format value and the formatted text or embed node.
-  * `:block` receives the format value and the paragraph node for a newline.
-    Headers, quotes and lists take precedence over custom paragraph formats.
+  * `:inline` receives the format value and current text or element. A callback
+    with three arguments also receives the render options (as used by `"link"`).
+  * `:block` receives the format value and current line element. `"header"` and
+    `"blockquote"` start with a paragraph. `"list"` receives an `<li>` with
+    its nested lists already attached. `"paragraph"` receives `true` for plain lines.
+  * `:group` receives the first value and consecutive line elements. Return a
+    single enclosing element. `"code-block"` gets plain paragraphs, `"list"`
+    gets the items for one list kind and depth. Other groups get formatted paragraphs.
+  * `:attribute` receives the block attribute value and `:class` or `:style`.
+    Return one class or CSS declaration, or `nil`. List depth is structural.
 
-  Format callbacks run in registration order after built-in formatting. Return
-  the updated node, or `nil` to leave it alone. For embeds, the last registration
-  for a name wins. Unregistered embeds are skipped.
+  The last registration replaces the previous renderer, including a built-in.
+  Inline and block callbacks run in registration order and may return `nil`
+  to leave the node alone. Unregistered embeds are skipped. For reusable
+  configurations and delegating to a built-in, see `DeltaHtml.Registry`.
 
   Plugins are trusted Elixir code. Strings are escaped as text, never inserted
   as raw HTML. Use fixed tag and attribute names and validate untrusted values,
@@ -31,26 +39,8 @@ defmodule DeltaHtml.Plugins do
           {:embed, String.t(), (term(), map() -> node_value() | nil)}
           | {:block_embed, String.t(), (term(), map() -> element() | nil)}
           | {:inline, String.t(), (term(), node_value() -> node_value() | nil)}
+          | {:inline, String.t(), (term(), node_value(), keyword() -> node_value() | nil)}
           | {:block, String.t(), (term(), element() -> element() | nil)}
-
-  @doc false
-  def registry(plugins) do
-    Enum.reduce(plugins, %{embeds: %{}, inline: [], block: []}, fn
-      {scope, name, fun}, registry when scope in [:embed, :block_embed] and is_binary(name) and is_function(fun, 2) ->
-        put_in(registry, [:embeds, name], {scope, fun})
-
-      {scope, name, fun}, registry when scope in [:inline, :block] and is_binary(name) and is_function(fun, 2) ->
-        Map.update!(registry, scope, &(&1 ++ [{name, fun}]))
-
-      _, _ ->
-        raise ArgumentError, "expected a plugin {scope, name, function_of_arity_two}"
-    end)
-  end
-
-  @doc false
-  def format(node, attrs, formats) do
-    for {name, fun} <- formats, Map.has_key?(attrs, name), reduce: node do
-      current -> fun.(attrs[name], current) || current
-    end
-  end
+          | {:group, String.t(), (term(), [element()] -> element())}
+          | {:attribute, String.t(), (term(), :class | :style -> String.t() | nil)}
 end

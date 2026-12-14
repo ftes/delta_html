@@ -19,14 +19,19 @@ new list, even when both kinds use `<ul>`.
 - Quill checks the protocol using a browser anchor, so `/help` can pass on an
   HTTPS page. DeltaHtml requires an explicit scheme and a destination even in
   `:quill` mode. See the [security policy](security-policy.md).
-- DeltaHtml skips unregistered embeds and has no built-in `code-block` format.
-  See [rendering options](rendering-options.md) for custom renderers.
+- Images and videos require absolute HTTP(S) URLs. DeltaHtml skips unregistered
+  embeds and escapes formula source and video URLs. See
+  [rendering options](rendering-options.md) for custom renderers.
 
 ## How we check this
 
 `mix setup` installs the pinned Quill 2.0.3 reference. `mix test --only quill`
 runs it in a persistent Node.js worker with jsdom. The worker calls `setContents`
 for each document and returns both `getSemanticHTML()` and `getContents().ops`.
+For code lines the harness supplies `innerText` from `textContent` because
+jsdom lacks browser layout. Quill uses KaTeX to create formulas, then exports
+their source text. A separate editor with a local registry checks overrides
+without changing the default editor.
 
 We compare HTML trees for generated documents, accounting for Quill's space
 encoding and using class mode for block styles. We also check that rendering

@@ -1,0 +1,133 @@
+defmodule DeltaHtml.Formats do
+  @moduledoc false
+
+  @sizes %{"small" => "0.75em", "large" => "1.5em", "huge" => "2.5em"}
+
+  # Inline order is innermost first, independent of JSON key order.
+  def defaults do
+    [
+      {:inline, "script", &script/2},
+      {:inline, "link", &link/3},
+      {:inline, "size", &size/2},
+      {:inline, "font", &font/2},
+      {:inline, "background", &color("background-color", &1, &2)},
+      {:inline, "color", &color("color", &1, &2)},
+      {:inline, "code", tag("code")},
+      {:inline, "strike", tag("s")},
+      {:inline, "bold", tag("strong")},
+      {:inline, "italic", tag("em")},
+      {:inline, "underline", tag("u")},
+      {:attribute, "align", &align/2},
+      {:attribute, "direction", &direction/2},
+      {:attribute, "indent", &indent/2},
+      {:block, "paragraph", fn _, node -> node end},
+      {:block, "header", &header/2},
+      {:block, "blockquote", &quote_line/2},
+      {:block, "list", &item/2},
+      {:group, "list", &list/2},
+      {:group, "code-block", &code_block/2},
+      {:embed, "image", &image/2},
+      {:embed, "formula", &formula/2},
+      {:block_embed, "video", &video/2}
+    ]
+  end
+
+  defp tag(name), do: fn value, node -> if value == true, do: {name, [], [node]} end
+
+  defp script("super", node), do: {"sup", [], [node]}
+  defp script("sub", node), do: {"sub", [], [node]}
+  defp script(_, _), do: nil
+
+  defp size(value, node) when is_map_key(@sizes, value), do: span(node, "font-size", @sizes[value])
+  defp size(_, _), do: nil
+  defp font(value, node) when value in ~w(monospace serif), do: span(node, "font-family", value)
+  defp font(_, _), do: nil
+
+  # HTML escaping alone cannot delimit CSS declarations.
+  defp color(property, value, node) when is_binary(value) and byte_size(value) <= 64 do
+    if Regex.match?(~r"\A(?:#[a-f0-9]{3,4}|#[a-f0-9]{6}(?:[a-f0-9]{2})?|[a-z]+|(?:rgb|hsl)a?\([0-9.,% +/-]+\))\z"i, value) do
+      span(node, property, value)
+    end
+  end
+
+  defp color(_, _, _), do: nil
+  defp span(node, property, value), do: {"span", [{"style", "#{property}: #{value};"}], [node]}
+
+  defp link("", _, _), do: nil
+
+  defp link(url, node, opts) do
+    cond do
+      is_binary(url) and Regex.match?(~r"\A(?:https?://[^\s/?#]|mailto:\S)"i, url) -> anchor(url, node)
+      opts[:link_sanitization] == :strict -> nil
+      is_binary(url) and Regex.match?(~r"\A(?:tel|sms):\S"i, url) -> anchor(url, node)
+      true -> anchor("about:blank", node)
+    end
+  end
+
+  defp anchor(url, node), do: {"a", [{"href", url}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], [node]}
+
+  defp align(value, mode) when value in ~w(center right justify) do
+    if mode == :class, do: "ql-align-#{value}", else: "text-align: #{value};"
+  end
+
+  defp align(_, _), do: nil
+  defp direction("rtl", :class), do: "ql-direction-rtl"
+  defp direction("rtl", :style), do: "direction: rtl;"
+  defp direction(_, _), do: nil
+
+  defp indent(value, mode) do
+    depth = level(value)
+    if depth > 0, do: if(mode == :class, do: "ql-indent-#{depth}", else: "padding-left: #{2 * depth}em;")
+  end
+
+  def level(n) when n in 1..8, do: n
+  def level(<<n>>) when n in ?1..?8, do: n - ?0
+  def level(_), do: 0
+
+  defp header(value, {_, attrs, body}) do
+    level = level(value)
+    if level in 1..6, do: {"h#{level}", attrs, body}
+  end
+
+  defp quote_line(true, {_, attrs, body}), do: {"blockquote", attrs, body}
+  defp quote_line(_, _), do: nil
+
+  defp item(kind, {"li", attrs, body}) when kind in ~w(checked unchecked) do
+    {"li", attrs ++ [{"data-list", kind}], body}
+  end
+
+  defp item(_, node), do: node
+  defp list("ordered", items), do: {"ol", [], items}
+  defp list(_, items), do: {"ul", [], items}
+
+  defp code_block(language, lines) do
+    text = Enum.flat_map(lines, fn {"p", [], body} -> body ++ ["\n"] end)
+    {"pre", [{"data-language", language}], ["\n" | text]}
+  end
+
+  defp image(url, attrs) do
+    if media_url?(url) do
+      alt = if is_binary(attrs["alt"]), do: [{"alt", attrs["alt"]}], else: []
+      dimensions = for name <- ~w(width height), value = attrs[name], dimension?(value), do: {name, to_string(value)}
+      {"img", [{"src", url} | alt ++ dimensions], []}
+    end
+  end
+
+  defp dimension?(n) when is_integer(n), do: n > 0
+  defp dimension?(n) when is_binary(n), do: Regex.match?(~r/\A[1-9][0-9]*\z/, n)
+  defp dimension?(_), do: false
+
+  defp video(url, _), do: if(media_url?(url), do: {"a", [{"href", url}], [url]})
+
+  defp media_url?(url) when is_binary(url) do
+    case URI.new(url) do
+      {:ok, %URI{scheme: scheme, host: host}} when scheme in ~w(http https) and host not in [nil, ""] -> true
+      _ -> false
+    end
+  end
+
+  defp media_url?(_), do: false
+
+  defp formula(value, _) when is_binary(value) and value != "", do: {"span", [], [value]}
+  defp formula(_, _), do: nil
+end

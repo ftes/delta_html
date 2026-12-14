@@ -7,9 +7,12 @@
   the page loads Quill styles and `preserve_whitespace: true` to keep spacing.
 - Use `link_sanitization: :strict` to omit links outside HTTP, HTTPS and mailto.
   The default also permits tel and SMS and substitutes `about:blank` for blocked links.
-- Register embeds, including mentions, per call with
+- Images, videos and formula source render by default. Register other embeds, including mentions, per call with
   `plugins: [{:embed, "mention", &MyApp.render_mention/2}]`. The callback receives
   the embed value and attributes. Return text, a `LazyHTML.Tree` element or `nil`
   to skip the insert. Use fixed tag and attribute names and validate URLs yourself.
   See `DeltaHtml.Plugins` for block embeds and custom formats.
+- Use `DeltaHtml.Registry.register/2` on `DeltaHtml.Registry.new/0` to replace
+  built-ins, then pass `registry:` to `to_html/2`. Capture a previous callback
+  with `DeltaHtml.Registry.fetch!/3` to delegate. Code blocks use `:group`.
 - Rendering does not require Node.js. The Quill harness is only for DeltaHtml's own tests.

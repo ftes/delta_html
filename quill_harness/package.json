@@ -6,6 +6,7 @@
   "type": "module",
   "dependencies": {
     "jsdom": "31.3.0",
+    "katex": "0.19.1",
     "quill": "2.0.3"
   }
 }

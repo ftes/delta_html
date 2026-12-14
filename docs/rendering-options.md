@@ -68,12 +68,62 @@ embed maps are skipped. Both embed callbacks receive the value and attributes:
 - `:block_embed` returns a standalone element. It closes pending text as a
   paragraph and interrupts lists. A following newline starts a separate line.
 
-Use `:inline` for attributes on content and `:block` for attributes on
-paragraph-ending newlines. Matching format callbacks run in registration order
-after built-in formatting. Headings, blockquotes and list items bypass `:block`.
-Returning `nil` skips an embed or preserves the current formatted node.
+Use `:inline` for attributes on content, `:block` for line elements and
+`:attribute` for block classes or CSS declarations. Matching format callbacks
+run in registration order. A replacement keeps the original position, so
+overriding `bold` does not move it outside `italic`. Returning `nil` skips an
+embed or leaves the current inline or block node alone.
 See `DeltaHtml.Plugins` for signatures and the [security policy](security-policy.md)
 for handling untrusted values.
+
+## `registry`
+
+Make a registry once and pass it to multiple renders. `DeltaHtml.Registry.new/0`
+starts with all built-ins. Register a callback or list with
+`DeltaHtml.Registry.register/2`. The last registration for a scope and name wins;
+inline and block embeds share a namespace. `plugins:` applies last, just for
+the current render. There is no process or application state.
+
+To extend a built-in, capture it **before** replacing it. This example adds
+one font and keeps the existing behavior for every other value:
+
+```elixir
+alias DeltaHtml.Registry
+
+base = Registry.new()
+default_font = Registry.fetch!(base, :inline, "font")
+font = fn
+  "brand", node -> {"span", [{"class", "brand"}], [node]}
+  value, node -> default_font.(value, node)
+end
+
+registry = Registry.register(base, {:inline, "font", font})
+DeltaHtml.to_html([%{"insert" => "Hi", "attributes" => %{"font" => "brand"}}], registry: registry)
+# => "<p><span class=\"brand\">Hi</span></p>"
+```
+
+### Lines and groups
+
+`{:block, "header", callback}` gets the level and a paragraph with the line's
+attributes and content. `blockquote` and `paragraph` get `true` and a paragraph.
+For lists, `{:block, "list", callback}` gets the list kind and an `<li>` with
+nested lists attached. `{:group, "list", callback}` gets the kind and all items
+at that level. The core handles nesting and splits lists when the kind changes.
+
+Use `:group` for consecutive lines sharing an attribute. The callback receives
+the first value and the lines, and returns one element:
+
+```elixir
+notice = fn _, lines -> {"aside", [], lines} end
+ops = [%{"insert" => "First\nSecond\n", "attributes" => %{"notice" => true}}]
+DeltaHtml.to_html(ops, plugins: [{:group, "notice", notice}])
+# => "<aside><p>First</p><p>Second</p></aside>"
+```
+
+`{:group, "code-block", callback}` gets the first language (`"plain"` for
+`true`) and plain paragraphs containing only source text. Adjacent code lines
+stay together even if the language changes. A regular newline ends the group.
+Code takes precedence over headings, quotes, lists and custom groups, in that order.
 
 ## Option Interactions
 

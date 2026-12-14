@@ -1,5 +1,5 @@
 defmodule DeltaHtml.QuillParityTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
   use ExUnitProperties
 
   import DeltaHtml
@@ -20,6 +20,57 @@ defmodule DeltaHtml.QuillParityTest do
 
   property "supported documents match Quill and survive Quill normalization" do
     check all(ops <- document()) do
+      assert_parity(ops)
+    end
+  end
+
+  property "code lines preserve source and group under the first language" do
+    check all(
+            lines <-
+              list_of({one_of([text(), constant("")]), member_of([true, "elixir", "js"])}, min_length: 1, max_length: 6)
+          ) do
+      ops =
+        Enum.flat_map(lines, fn {source, lang} ->
+          [
+            %{"insert" => source, "attributes" => %{"bold" => true}},
+            %{"insert" => "\n", "attributes" => %{"code-block" => lang}}
+          ]
+        end)
+
+      assert_parity(ops)
+    end
+  end
+
+  test "image attributes, standalone video links and formula source match Quill" do
+    for ops <- [
+          [
+            %{
+              "insert" => %{"image" => "https://example.org/a.png"},
+              "attributes" => %{"alt" => "A & B", "width" => "42", "height" => "20"}
+            },
+            %{"insert" => "\n"}
+          ],
+          [%{"insert" => "before"}, %{"insert" => %{"video" => "https://example.org/v"}}, %{"insert" => "after\n"}],
+          [%{"insert" => %{"formula" => "x^2 + y^2"}}, %{"insert" => "\n"}]
+        ] do
+      assert_parity(ops)
+    end
+  end
+
+  test "overriding built-ins is local to one registry in both renderers" do
+    registry =
+      DeltaHtml.Registry.register(DeltaHtml.Registry.new(), [
+        {:inline, "bold", fn true, node -> {"b", [], [node]} end},
+        {:block, "header", fn level, {"p", attrs, body} -> {"h#{level + 2}", attrs, body} end}
+      ])
+
+    for level <- [1, 2] do
+      ops = [
+        %{"insert" => "Hi", "attributes" => %{"bold" => true}},
+        %{"insert" => "\n", "attributes" => %{"header" => level}}
+      ]
+
+      assert_parity(ops, [registry: registry], :custom)
       assert_parity(ops)
     end
   end
@@ -119,9 +170,10 @@ defmodule DeltaHtml.QuillParityTest do
     assert_parity([%{"insert" => "rtl item"}, %{"insert" => "\n", "attributes" => attrs}], quill_css: false)
   end
 
-  defp assert_parity(ops, opts \\ [quill_css: true]) do
-    %{"html" => html, "ops" => normalized} = render(ops)
+  defp assert_parity(ops, opts \\ [quill_css: true], editor \\ :default) do
+    reference = Task.async(fn -> render(ops, editor == :custom) end)
     actual = to_html(ops, opts)
+    %{"html" => html, "ops" => normalized} = Task.await(reference, 15_000)
     # Quill serializes ordinary spaces in text nodes as &nbsp;.
     expected = String.replace(html, "&nbsp;", " ")
 
@@ -130,5 +182,5 @@ defmodule DeltaHtml.QuillParityTest do
   end
 
   defp tree(html), do: html |> LazyHTML.from_fragment() |> LazyHTML.to_tree(sort_attributes: true)
-  defp render(ops), do: NodeJS.call!({"render.mjs", :render}, [ops], binary: true)
+  defp render(ops, overrides \\ false), do: NodeJS.call!({"render.mjs", :render}, [ops, overrides], binary: true)
 end
