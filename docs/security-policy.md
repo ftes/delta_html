@@ -34,7 +34,7 @@ not full validation of hosts, addresses or telephone numbers.
   without an anchor.
 
 Relative URLs are not resolved against a base URL. An empty string omits the
-anchor in either mode. All emitted links use `target="_blank"` with
+anchor in either mode. All built-in links use `target="_blank"` with
 `rel="noopener noreferrer"`.
 
 Property tests parse the rendered HTML and check the link destination, attributes

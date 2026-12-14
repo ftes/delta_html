@@ -27,8 +27,9 @@ You can pass:
 - or a JSON-encoded Delta document.
 
 Use string keys and insert operations, as returned by `quill.getContents()`.
-An edit Delta containing `retain` or `delete`, or a document with an invalid
-operation shape, raises `ArgumentError`. Invalid JSON raises `JSON.DecodeError`.
+Edit operations (`retain` or `delete`) and invalid inserts such as numbers
+raise `ArgumentError`. Invalid JSON raises `JSON.DecodeError`.
+Embeds, including mentions, require a [plugin](rendering-options.md#plugins).
 
 Each newline ends a block, including when it shares an insert with text.
 For example, `%{"insert" => "Title\n", "attributes" => %{"header" => 2}}`
@@ -57,8 +58,8 @@ DeltaHtml.to_html(delta, link_sanitization: :strict)
 ```
 
 - `preserve_whitespace: true`: wraps output with `white-space: pre-wrap`.
-- `quill_css: true`: emits Quill-style classes for block attributes.
-- `link_sanitization: :strict`: only `http|https|mailto`; drops invalid links.
+- `quill_css: true`: emits classes for block alignment, direction and indentation.
+- `link_sanitization: :strict`: keeps anchors only for explicit HTTP, HTTPS and mailto destinations.
 
 ## Recommended Defaults
 
@@ -67,4 +68,4 @@ DeltaHtml.to_html(delta, link_sanitization: :strict)
 - Security-sensitive contexts:
   consider `link_sanitization: :strict`.
 - Reusing Quill theme styles:
-  set `quill_css: true`.
+  set `quill_css: true` and render inside `.ql-editor`. See [rendering options](rendering-options.md).
