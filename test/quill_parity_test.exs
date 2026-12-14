@@ -34,6 +34,27 @@ defmodule DeltaHtml.QuillParityTest do
   defp item(_, nil), do: []
   defp item(text, attrs), do: [%{"insert" => text}, %{"insert" => "\n", "attributes" => attrs}]
 
+  test "all combinations of boolean formats apply the same tags to a single run" do
+    for attrs <- combinations(~w(bold italic underline strike code)) do
+      ops = [%{"insert" => "x", "attributes" => attrs}, %{"insert" => "\n"}]
+      assert tags(to_html(ops)) == tags(render(ops)["html"])
+    end
+  end
+
+  defp combinations([]), do: [%{}]
+
+  defp combinations([key | rest]) do
+    for attrs <- combinations(rest), value <- [false, true], do: Map.put(attrs, key, value)
+  end
+
+  # Wrapper order is part of DeltaHtml's output but differs from Quill's.
+  defp tags(html) do
+    html |> tree() |> nested_tags() |> Enum.sort()
+  end
+
+  defp nested_tags(["x"]), do: []
+  defp nested_tags([{tag, [], children}]), do: [tag | nested_tags(children)]
+
   # Quill 2.0.3 test/unit/core/editor.spec.ts and test/unit/formats/*.spec.ts.
   # These also cover op boundaries that differ from Quill's canonical getContents().
   test "newline splitting, empty lines and mixed formatting" do

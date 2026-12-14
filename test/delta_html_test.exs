@@ -3,6 +3,8 @@ defmodule DeltaHtmlTest do
 
   import DeltaHtml
 
+  doctest DeltaHtml
+
   test "empty input" do
     assert to_html([%{"insert" => "\n"}]) == "<p></p>"
   end

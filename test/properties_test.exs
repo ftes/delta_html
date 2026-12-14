@@ -67,6 +67,25 @@ defmodule DeltaHtml.PropertiesTest do
     assert to_html([%{"insert" => "X", "attributes" => attrs}, %{"insert" => "\n", "attributes" => block}]) == "<p>X</p>"
   end
 
+  test "header, color and mention values keep the supported formats" do
+    for n <- 1..6, level <- [n, to_string(n)] do
+      assert to_html([%{"insert" => "X\n", "attributes" => %{"header" => level}}]) == "<h#{n}>X</h#{n}>"
+    end
+
+    for color <- ["red", "#0f8", "#0f89", "#FF0000", "#ff0000aa", "rgb(0, 0, 0)", "hsla(90, 50%, 50%, 0.5)"] do
+      assert to_html([%{"insert" => "X", "attributes" => %{"color" => color}}]) ==
+               ~s(<p><span style="color: #{color};">X</span></p>)
+    end
+
+    assert to_html([%{"insert" => %{"mention" => %{"denotationChar" => "@", "id" => 42}}}]) == "<p>@42</p>"
+  end
+
+  test "invalid attributes do not swallow text or affect later lines" do
+    for attrs <- [nil, false, "bad", [], %{"header" => 7}, %{"header" => 0}] do
+      assert to_html([%{"insert" => "A\n", "attributes" => attrs}, %{"insert" => "B"}]) == "<p>A</p><p>B</p>"
+    end
+  end
+
   test "list, style and class indentation are bounded and use the same numeric values" do
     for depth <- [-1, 0, 9, 100, "9", "2x", 1.5, %{}, []] do
       assert to_html([%{"insert" => "A\n", "attributes" => %{"indent" => depth}}]) == "<p>A</p>"
@@ -95,7 +114,15 @@ defmodule DeltaHtml.PropertiesTest do
   end
 
   test "rejects change sets and invalid document shapes explicitly" do
-    for input <- [%{}, %{"ops" => nil}, [%{"retain" => 1}], [%{"delete" => 1}], [42], [%{"insert" => 42}]] do
+    for input <- [
+          %{},
+          %{"ops" => nil},
+          [%{"retain" => 1}],
+          [%{"delete" => 1}],
+          [%{"insert" => "A", "delete" => 1}],
+          [42],
+          [%{"insert" => 42}]
+        ] do
       assert_raise ArgumentError, fn -> to_html(input) end
     end
   end
