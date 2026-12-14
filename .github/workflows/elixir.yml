@@ -79,3 +79,51 @@ jobs:
           path: |
             deps
             _build
+
+  publish:
+    name: Publish to Hex and GitHub
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 360
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the release tag and extract notes
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          version=$(sed -n 's/^  @version "\(.*\)"$/\1/p' mix.exs)
+          if [[ -z "$version" || "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Release tag must match @version in mix.exs"
+            exit 1
+          fi
+          awk -v v="[$version]" '/^## / {if (found) exit; found = ($2 == v); next} found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::Missing release notes in CHANGELOG.md"
+            exit 1
+          fi
+      # Start clean: no caches or long-lived Hex credentials in the publishing job.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          cache: false
+      - name: Install locked dependencies
+        run: |
+          mix local.hex --force
+          mix local.rebar --force
+          mix deps.get --check-locked
+      - name: Publish with Hex workload identity and wait for approval
+        run: mix hex.publish --yes --wait
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${flags[@]}" \
+            --title "DeltaHtml ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
