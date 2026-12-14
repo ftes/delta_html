@@ -26,7 +26,7 @@ jobs:
       github.repository == 'ftes/delta_html' && vars.OPENCODE_ENABLED == 'true' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'schedule' || github.actor == github.triggering_actor)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -76,7 +76,7 @@ jobs:
   verify:
     needs: infer
     if: needs.infer.outputs.artifact != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     cache-mode: none
     permissions:
@@ -100,7 +100,7 @@ jobs:
           cache: "false"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           package-manager-cache: false
       - run: mix quill.setup
       - name: Format and seal with the trusted checkout
@@ -125,7 +125,7 @@ jobs:
   repair:
     needs: [infer, verify]
     if: needs.verify.outputs.failed_artifact != '' && needs.verify.outputs.diagnostic != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -143,7 +143,7 @@ jobs:
   recheck:
     needs: [verify, repair]
     if: needs.repair.outputs.artifact != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     cache-mode: none
     permissions:
@@ -163,7 +163,7 @@ jobs:
       ((needs.verify.result == 'success' && needs.verify.outputs.artifact != '') ||
        (needs.recheck.result == 'success' && needs.recheck.outputs.artifact != '')) &&
       (github.event_name == 'schedule' || github.actor == github.triggering_actor)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read

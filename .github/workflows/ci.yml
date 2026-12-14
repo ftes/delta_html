@@ -22,7 +22,7 @@ jobs:
   check:
     name: Check (${{ matrix.lane }})
     if: ${{ !github.event.pull_request.draft && (github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -46,7 +46,7 @@ jobs:
         if: matrix.lane == 'newest'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           package-manager-cache: false
       - name: Restore Dialyzer PLTs
         if: matrix.lane == 'newest' && github.ref_type != 'tag'
@@ -90,7 +90,7 @@ jobs:
     name: Publish to Hex and GitHub
     needs: check
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 360
     permissions:
@@ -115,7 +115,9 @@ jobs:
             exit 1
           fi
       # Start clean: no caches or long-lived Hex credentials in the publishing job.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        env:
+          MISE_ERLANG_PRECOMPILED_OS: ubuntu-26.04
         with:
           cache: false
       - name: Install locked dependencies

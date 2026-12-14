@@ -20,5 +20,5 @@ jobs:
       actions: write # and dispatches CI
     uses: ftes/ci/.github/workflows/usage-rules-sync.yml@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
     with:
-      runs-on: ubuntu-24.04
+      runs-on: ubuntu-26.04
       skills-path: .agents/skills
