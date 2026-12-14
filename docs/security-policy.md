@@ -2,7 +2,7 @@
 
 DeltaHtml renders supported Delta operations, not arbitrary HTML. Text, mention
 labels and attribute values are escaped by `LazyHTML.Tree.to_html/1`. Tags and
-attribute names come from the renderer.
+attribute names come from the renderer or your plugins.
 
 ## Formatting and embeds
 
@@ -14,6 +14,14 @@ attribute names come from the renderer.
 - Mentions render as plain text using a string `denotationChar` and a nonempty
   string or integer `id`. Malformed mentions and other embeds (including images,
   videos and formulas) are skipped before formatting.
+
+## Custom plugins
+
+Plugins are trusted application code. Treat their Delta arguments as untrusted
+and handle unexpected values. Use fixed tag and attribute names, validate URLs
+and styles yourself, and avoid raw-text elements such as `script` and `style`.
+The built-in link policy does not inspect elements returned by plugins.
+Image, video and formula handling is opt-in through plugins.
 
 ## Links
 

@@ -6,6 +6,14 @@ defmodule DeltaHtml do
   See the [README](readme.html) for usage, feature support, and alternatives.
   """
 
+  alias DeltaHtml.Plugins
+
+  @type option ::
+          {:preserve_whitespace, boolean()}
+          | {:quill_css, boolean()}
+          | {:link_sanitization, :quill | :strict}
+          | {:plugins, [Plugins.registration()]}
+
   @doc """
   Renders a list of insert operations, a map with an `"ops"` list, or either encoded as JSON.
 
@@ -19,6 +27,7 @@ defmodule DeltaHtml do
       Defaults to `false`.
     * `:quill_css` - Use Quill classes instead of inline styles for block formatting.
       Defaults to `false`.
+    * `:plugins` - Per-call custom embed and format callbacks. See `DeltaHtml.Plugins`.
     * `:link_sanitization` - `:quill` (default) accepts explicit HTTP, HTTPS, mailto,
       tel and SMS links and falls back to `about:blank`. `:strict` accepts only
       HTTP, HTTPS and mailto and drops the wrapper otherwise.
@@ -32,11 +41,13 @@ defmodule DeltaHtml do
       iex> DeltaHtml.to_html([%{"insert" => "word\\n"}], preserve_whitespace: true)
       "<div style=\\"white-space: pre-wrap;\\"><p>word</p></div>"
   """
-  @spec to_html(String.t() | map() | [map()], keyword()) :: String.t()
+  @spec to_html(String.t() | map() | [map()], [option()]) :: String.t()
   def to_html(delta, opts \\ []) do
+    opts = Map.put(Map.new(opts), :plugins, Plugins.registry(opts[:plugins] || []))
+
     delta
     |> ops()
-    |> Enum.flat_map(&normalize/1)
+    |> Enum.flat_map(&normalize(&1, opts.plugins))
     |> build_lines(opts)
     |> render_blocks([])
     |> maybe_preserve_whitespace(opts[:preserve_whitespace])
@@ -51,14 +62,15 @@ defmodule DeltaHtml do
   defp document_ops(_), do: raise(ArgumentError, "expected a list of operations or a Delta document")
 
   # Only newlines carry block formatting, even when they share an op with text.
-  defp normalize(%{"insert" => insert} = op) when not is_map_key(op, "retain") and not is_map_key(op, "delete") do
+  defp normalize(%{"insert" => insert} = op, plugins)
+       when not is_map_key(op, "retain") and not is_map_key(op, "delete") do
     attrs = if is_map(op["attributes"]), do: op["attributes"], else: %{}
-    normalize(insert, attrs)
+    normalize(insert, attrs, plugins)
   end
 
-  defp normalize(_), do: raise(ArgumentError, "expected a document Delta with insert operations")
+  defp normalize(_, _), do: raise(ArgumentError, "expected a document Delta with insert operations")
 
-  defp normalize(text, attrs) when is_binary(text) do
+  defp normalize(text, attrs, _) when is_binary(text) do
     text
     |> String.split(["\r\n", "\r", "\n"])
     |> Enum.intersperse(:newline)
@@ -66,13 +78,22 @@ defmodule DeltaHtml do
     |> Enum.map(&{&1, attrs})
   end
 
-  defp normalize(%{"mention" => %{"denotationChar" => prefix, "id" => id}}, attrs)
-       when is_binary(prefix) and (is_integer(id) or (is_binary(id) and id != "")) do
-    [{"#{prefix}#{id}", attrs}]
+  defp normalize(embed, attrs, plugins) when is_map(embed) and map_size(embed) == 1 do
+    [{name, value}] = Map.to_list(embed)
+
+    with {scope, fun} <- Map.get(plugins.embeds, name),
+         node when node not in [nil, ""] <- fun.(value, attrs) do
+      case scope do
+        :embed -> [{node, attrs}]
+        :block_embed -> [{:block, node}]
+      end
+    else
+      _ -> []
+    end
   end
 
-  defp normalize(%{}, _attrs), do: []
-  defp normalize(_, _attrs), do: raise(ArgumentError, "expected an insert string or embed")
+  defp normalize(%{}, _, _), do: []
+  defp normalize(_, _, _), do: raise(ArgumentError, "expected an insert string or embed")
 
   defp build_lines(tokens, opts) do
     {blocks, pending} =
@@ -80,15 +101,18 @@ defmodule DeltaHtml do
         {:newline, attrs}, {blocks, line} ->
           {[block(Enum.reverse(line), attrs, opts) | blocks], []}
 
-        {text, attrs}, {blocks, line} ->
-          {blocks, [inline(text, attrs, opts) | line]}
+        {:block, node}, {blocks, line} ->
+          {[node | flush_line(blocks, line)], []}
+
+        {node, attrs}, {blocks, line} ->
+          {blocks, [inline(node, attrs, opts) | line]}
       end)
 
-    case pending do
-      [] -> Enum.reverse(blocks)
-      line -> Enum.reverse([{"p", [], Enum.reverse(line)} | blocks])
-    end
+    blocks |> flush_line(pending) |> Enum.reverse()
   end
+
+  defp flush_line(blocks, []), do: blocks
+  defp flush_line(blocks, line), do: [{"p", [], Enum.reverse(line)} | blocks]
 
   defp block(body, attrs, opts) do
     depth = level(attrs["indent"])
@@ -99,7 +123,7 @@ defmodule DeltaHtml do
       header in 1..6 -> {"h#{header}", line_attrs(attrs, depth, opts), body}
       attrs["blockquote"] == true -> {"blockquote", line_attrs(attrs, depth, opts), body}
       kind in ~w(ordered bullet checked unchecked) -> {:item, depth, kind, item_attrs(attrs, kind, opts), body}
-      true -> {"p", line_attrs(attrs, depth, opts), body}
+      true -> Plugins.format({"p", line_attrs(attrs, depth, opts), body}, attrs, opts.plugins.block)
     end
   end
 
@@ -179,12 +203,15 @@ defmodule DeltaHtml do
   @tags %{"code" => "code", "strike" => "s", "bold" => "strong", "italic" => "em", "underline" => "u"}
   @sizes %{"small" => "0.75em", "large" => "1.5em", "huge" => "2.5em"}
 
-  defp inline(text, attrs, _) when map_size(attrs) == 0, do: text
+  defp inline(node, attrs, _) when map_size(attrs) == 0, do: node
 
-  defp inline(text, attrs, opts) do
-    for key <- @formats, Map.has_key?(attrs, key), reduce: text do
-      node -> wrap(node, key, attrs[key], opts)
-    end
+  defp inline(node, attrs, opts) do
+    formatted =
+      for key <- @formats, Map.has_key?(attrs, key), reduce: node do
+        current -> wrap(current, key, attrs[key], opts)
+      end
+
+    Plugins.format(formatted, attrs, opts.plugins.inline)
   end
 
   defp wrap(node, key, true, _) when is_map_key(@tags, key), do: {@tags[key], [], [node]}

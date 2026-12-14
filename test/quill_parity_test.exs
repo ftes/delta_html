@@ -24,6 +24,24 @@ defmodule DeltaHtml.QuillParityTest do
     end
   end
 
+  test "custom formats and block embeds match registered Quill blots" do
+    plugins = [
+      {:inline, "highlight", fn true, node -> {"mark", [], [node]} end},
+      {:block, "aside", fn true, {"p", attrs, body} -> {"aside", attrs, body} end},
+      {:block_embed, "divider", fn true, _attrs -> {"hr", [], []} end}
+    ]
+
+    ops = [
+      %{"insert" => "notice", "attributes" => %{"highlight" => true}},
+      %{"insert" => "\n", "attributes" => %{"aside" => true}},
+      %{"insert" => "before"},
+      %{"insert" => %{"divider" => true}},
+      %{"insert" => "after\n"}
+    ]
+
+    assert_parity(ops, plugins: plugins)
+  end
+
   test "all two- and three-item lists at depths zero through two" do
     items = for kind <- ~w(ordered bullet checked unchecked), depth <- 0..2, do: %{"list" => kind, "indent" => depth}
 

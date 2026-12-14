@@ -88,14 +88,22 @@ See the [Quill parity notes](docs/quill-parity.md) for intentional differences.
 - ❌ Image - image
 - ❌ Video - video
 
-### Plugins
+## Plugins
 
-- ✅ quill-mention - output as `#{denotation_char}#{id}`, e.g. `+name`
+The default `quill-mention` plugin renders the denotation character and ID, e.g.
+`@42`. To show a display name instead, register a renderer for the same Delta key:
 
-## Extensibility
+```elixir
+mention = fn
+  %{"value" => name}, _attrs when is_binary(name) -> name
+  value, attrs -> DeltaHtml.Plugins.mention(value, attrs)
+end
 
-There are currently no extension points for additional formats or plugins.
-The implementation is a fairly short single file, so copying and adapting it is straightforward.
+DeltaHtml.to_html(delta, plugins: [{:embed, "mention", mention}])
+```
+
+Each call can register inline and block embeds or custom text and paragraph
+formats. See [rendering options](docs/rendering-options.md) for examples.
 
 ## Alternatives
 
