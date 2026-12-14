@@ -1,35 +1,37 @@
-# Quill Parity Notes
+# Quill parity
 
-`DeltaHtml` aims for practical parity with Quill semantic output, while keeping
-server-side behavior explicit and configurable.
+DeltaHtml renders a document, not a series of edits. Like Quill's
+[`deltaToRenderBlocks`](https://github.com/slab/quill/blob/v2.0.3/packages/quill/src/blots/scroll.ts#L322-L369),
+it uses the attributes on each newline to finish the current block.
+Lists follow [`convertListHTML`](https://github.com/slab/quill/blob/v2.0.3/packages/quill/src/core/editor.ts#L326-L361):
+a jump in depth creates empty parent items, and changing the list kind starts a
+new list, even when both kinds use `<ul>`.
 
-## Matches
+## Intentional differences
 
-- Common inline formats (`bold`, `italic`, `underline`, `strike`, `code`)
-- Headers and blockquotes
-- Ordered/bullet/checklist lists
-- Direction/alignment/indent handling
-- Link attributes including `rel="noopener noreferrer"` and `target="_blank"`
+- Blocks use inline styles by default. `quill_css: true` emits Quill classes and
+  keeps alignment and direction on list items. Inline font and size use styles.
+- Quill replaces ordinary spaces with non-breaking spaces. DeltaHtml keeps the
+  original text. Use `preserve_whitespace: true` to preserve spacing visually.
+- Quill may merge adjacent inline tags or nest them in a different order.
+  DeltaHtml wraps each formatted insert independently.
+- Links require an explicit supported scheme. Unsupported embeds are skipped.
+  See the [security policy](security-policy.md).
 
-## Intentional Differences
+## How we check this
 
-- `quill_css: true` prefers class output for align/direction, while Quill
-  semantic HTML often uses inline styles for those attributes.
-- Unsupported embeds are dropped instead of attempting partial rendering.
+`mix setup` installs the pinned Quill 2.0.3 reference. `mix test --only quill`
+runs it in a persistent Node.js worker with jsdom. The worker calls `setContents`
+for each document and returns both `getSemanticHTML()` and `getContents().ops`.
 
-## Link Policy and Parity
+We compare HTML trees for generated documents, accounting for Quill's space
+encoding and using class mode for block styles. We also check that rendering
+Quill's normalized operations gives the same output. Normalization alone would
+miss a rendering bug shared by both inputs.
 
-- Default mode (`:quill`) keeps Quill-compatible scheme behavior.
-- Strict mode (`:strict`) intentionally diverges to allow tighter policies.
+The list test compares exact HTML for all 1,872 two- and three-item combinations
+of four list kinds at depths 0–2. A separate check compares the tags applied by
+all 32 combinations of boolean inline formats.
 
-## Validation Strategy
-
-The project includes a Quill harness (`quill_harness/`) and parity tests.
-Use:
-
-```bash
-mix quill.setup
-mix test
-```
-
-to compare semantic output behavior across supported fixtures.
+To reproduce a failing property, run `mix test --seed N` with the reported seed.
+Keep the smallest failing Delta as a regression case.

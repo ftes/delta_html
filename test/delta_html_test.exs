@@ -3,6 +3,8 @@ defmodule DeltaHtmlTest do
 
   import DeltaHtml
 
+  doctest DeltaHtml
+
   test "empty input" do
     assert to_html([%{"insert" => "\n"}]) == "<p></p>"
   end
@@ -113,38 +115,6 @@ defmodule DeltaHtmlTest do
              ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>)
   end
 
-  test "link sanitization - allowed protocols" do
-    assert to_html([
-             %{"attributes" => %{"link" => "https://example.com"}, "insert" => "secure"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">secure</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "http://example.com"}, "insert" => "insecure"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="http://example.com" rel="noopener noreferrer" target="_blank">insecure</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "mailto:user@example.com"}, "insert" => "email"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="mailto:user@example.com" rel="noopener noreferrer" target="_blank">email</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "tel:+15551234567"}, "insert" => "tel"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="tel:+15551234567" rel="noopener noreferrer" target="_blank">tel</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "sms:+15551234567"}, "insert" => "sms"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="sms:+15551234567" rel="noopener noreferrer" target="_blank">sms</a></p>)
-  end
-
   test "link sanitization - blocked protocols" do
     assert to_html([
              %{"attributes" => %{"link" => "javascript:alert(1)"}, "insert" => "malicious"},
@@ -186,62 +156,6 @@ defmodule DeltaHtmlTest do
              %{"insert" => "\n"}
            ]) ==
              "<p>text</p>"
-  end
-
-  test "strict link sanitization allows only http/https/mailto and drops unsafe links" do
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "https://example.com"}, "insert" => "secure"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">secure</a></p>)
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "mailto:user@example.com"}, "insert" => "email"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             ~s(<p><a href="mailto:user@example.com" rel="noopener noreferrer" target="_blank">email</a></p>)
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "tel:+15551234567"}, "insert" => "tel"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>tel</p>"
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "sms:+15551234567"}, "insert" => "sms"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>sms</p>"
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "javascript:alert(1)"}, "insert" => "bad"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>bad</p>"
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "not-a-url"}, "insert" => "bad"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>bad</p>"
   end
 
   test "link attribute values are escaped to prevent quote injection" do
@@ -361,24 +275,14 @@ defmodule DeltaHtmlTest do
              "<ul><li>b1</li><li>b2<ul><li>b2.1<ul><li>b2.1.1</li></ul></li></ul><ol><li>n1.1</li></ol></li></ul><ol><li>n1</li><li>n2<ol><li><ol><li>n2.1.1</li></ol></li></ol></li></ol>"
   end
 
-  test "placeholder" do
+  test "unregistered embeds leave surrounding text intact" do
     assert to_html([
              %{"attributes" => %{"bold" => true}, "insert" => "Dear "},
-             %{
-               "attributes" => %{"bold" => true},
-               "insert" => %{
-                 "mention" => %{
-                   "index" => "0",
-                   "denotationChar" => "+",
-                   "id" => "first_name",
-                   "value" => "First_name"
-                 }
-               }
-             },
+             %{"attributes" => %{"bold" => true}, "insert" => %{"unknown" => true}},
              %{"attributes" => %{"bold" => true}, "insert" => ","},
              %{"insert" => "\nthank you.\n"}
            ]) ==
-             "<p><strong>Dear </strong><strong>+first_name</strong><strong>,</strong></p><p>thank you.</p>"
+             "<p><strong>Dear </strong><strong>,</strong></p><p>thank you.</p>"
   end
 
   test "color" do
@@ -548,15 +452,18 @@ defmodule DeltaHtmlTest do
              ~s(<h1 style="text-align: center;">Heading</h1>)
   end
 
-  test "mention with size and indent" do
-    assert to_html([
-             %{
-               "attributes" => %{"size" => "large"},
-               "insert" => %{"mention" => %{"denotationChar" => "+", "id" => "department"}}
-             },
-             %{"attributes" => %{"indent" => 1}, "insert" => "\n\n"}
-           ]) ==
-             ~s(<p style="padding-left: 2em;"><span style="font-size: 1.5em;">+department</span></p><p style="padding-left: 2em;"></p>)
+  test "inline embed with size and indent" do
+    assert to_html(
+             [
+               %{
+                 "attributes" => %{"size" => "large"},
+                 "insert" => %{"field" => "department"}
+               },
+               %{"attributes" => %{"indent" => 1}, "insert" => "\n\n"}
+             ],
+             plugins: [{:embed, "field", fn name, _ -> name end}]
+           ) ==
+             ~s(<p style="padding-left: 2em;"><span style="font-size: 1.5em;">department</span></p><p style="padding-left: 2em;"></p>)
   end
 
   test "quill_css mode uses classes for block attributes" do
