@@ -21,14 +21,19 @@ in `quill_harness/` with `:quill`. Record user-facing changes under `[Unreleased
 
 ## Releasing
 
+One-time setup: restrict the GitHub `release` environment to `v*` tags. In
+[Hex package settings](https://hex.pm/packages/delta_html), enable staged publishing
+and add a [workload identity](https://hex.pm/docs/workload-identity) for owner
+`ftes`, repository `delta_html`, workflow `elixir.yml`, environment `release`.
+The workflow filename and environment must match exactly. No API key is needed.
+
 1. On green `main`, preview the version, installation examples and changelog changes
    with `release/release.exs delta_html --dry-run X.Y.Z` from a checkout of
    [ftes/ci](https://github.com/ftes/ci/blob/main/release/release.exs).
 2. Run the same command without `--dry-run` to push the release commits and tag.
-   Wait for both GitHub Actions checks on `vX.Y.Z`. Publishing is manual for this repo.
-3. From a clean checkout of that tag, run `mix deps.get` and `mix hex.publish --dry-run`.
-   Check the version, package files and docs. As a package owner, run `mix hex.publish`
-   and approve on Hex if prompted.
-4. Once the version is live on Hex, create the GitHub release from the same tag with
-   `gh release create vX.Y.Z --verify-tag --notes-file <file>`, using that version's
-   changelog section as the notes.
+   Once both checks on `vX.Y.Z` pass, GitHub Actions verifies the tag is on `main`,
+   matches `@version` and has release notes, then stages the package and docs on Hex.
+3. Review and approve the staged release on Hex within six hours. The workflow
+   creates the GitHub release from the changelog once the Hex release is live.
+   If the job times out, check Hex before retrying. If already published, create
+   only the GitHub release with `gh release create vX.Y.Z --verify-tag --notes-file <file>`.
