@@ -9,7 +9,7 @@ Use Elixir 1.18 or later. Add to `mix.exs`:
 ```elixir
 def deps do
   [
-    {:delta_html, "~> 0.5.0"}
+    {:delta_html, "~> 0.6.0"}
   ]
 end
 ```

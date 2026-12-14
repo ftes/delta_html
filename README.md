@@ -11,7 +11,7 @@ Server-side renderer for Quill (Slab) [Delta](https://quilljs.com/docs/delta): k
 
 ```elixir
 # 1) Add dependency
-# {:delta_html, "~> 0.5.0"}
+# {:delta_html, "~> 0.6.0"}
 
 # 2) Convert Quill Delta to HTML
 DeltaHtml.to_html([
