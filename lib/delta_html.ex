@@ -43,11 +43,12 @@ defmodule DeltaHtml do
   """
   @spec to_html(String.t() | map() | [map()], [option()]) :: String.t()
   def to_html(delta, opts \\ []) do
-    opts = Map.put(Map.new(opts), :plugins, Plugins.registry(opts[:plugins] || []))
+    plugins = Plugins.registry(Keyword.get(opts, :plugins, []))
+    opts = Keyword.put(opts, :plugins, plugins)
 
     delta
     |> ops()
-    |> Enum.flat_map(&normalize(&1, opts.plugins))
+    |> Enum.flat_map(&normalize(&1, plugins))
     |> build_lines(opts)
     |> render_blocks([])
     |> maybe_preserve_whitespace(opts[:preserve_whitespace])
@@ -123,7 +124,7 @@ defmodule DeltaHtml do
       header in 1..6 -> {"h#{header}", line_attrs(attrs, depth, opts), body}
       attrs["blockquote"] == true -> {"blockquote", line_attrs(attrs, depth, opts), body}
       kind in ~w(ordered bullet checked unchecked) -> {:item, depth, kind, item_attrs(attrs, kind, opts), body}
-      true -> Plugins.format({"p", line_attrs(attrs, depth, opts), body}, attrs, opts.plugins.block)
+      true -> Plugins.format({"p", line_attrs(attrs, depth, opts), body}, attrs, opts[:plugins].block)
     end
   end
 
@@ -211,7 +212,7 @@ defmodule DeltaHtml do
         current -> wrap(current, key, attrs[key], opts)
       end
 
-    Plugins.format(formatted, attrs, opts.plugins.inline)
+    Plugins.format(formatted, attrs, opts[:plugins].inline)
   end
 
   defp wrap(node, key, true, _) when is_map_key(@tags, key), do: {@tags[key], [], [node]}

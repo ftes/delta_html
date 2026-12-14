@@ -38,8 +38,7 @@ defmodule DeltaHtml.MixProject do
     ]
   end
 
-  defp elixirc_paths(:dev), do: ["lib", "dev"]
-  defp elixirc_paths(:test), do: ["lib", "dev", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp deps do
@@ -98,17 +97,13 @@ defmodule DeltaHtml.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "quill.setup"],
+      "quill.setup": ["cmd --cd quill_harness npm ci"],
       lint: [
         "format --check-formatted",
         "compile --warnings-as-errors",
         "credo --strict",
         "deps.unlock --check-unused",
         "docs --warnings-as-errors",
-        # Compile only what Hex ships, using the already fetched, locked dependencies.
-        "cmd rm -rf tmp/hex-package",
-        "cmd mix hex.build --unpack --output tmp/hex-package",
-        "cmd cp mix.lock tmp/hex-package/",
-        "cmd --cd tmp/hex-package env MIX_ENV=prod MIX_DEPS_PATH=../../deps mix compile --warnings-as-errors",
         "dialyzer"
       ],
       check: ["lint", "test --warnings-as-errors"],

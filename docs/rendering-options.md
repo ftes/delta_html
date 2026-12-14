@@ -1,6 +1,7 @@
 # Rendering Options
 
 `DeltaHtml.to_html/2` supports a small set of options that control output behavior.
+If an option appears more than once, the first value wins.
 
 ## `preserve_whitespace`
 

@@ -54,6 +54,13 @@ jobs:
         run: |
           mix quill.setup
           mix check
+      - name: Compile the unpacked Hex package
+        if: matrix.lane == 'newest'
+        run: |
+          mix hex.build --unpack --output tmp/hex-package
+          cp mix.lock tmp/hex-package/
+          cd tmp/hex-package
+          MIX_ENV=prod MIX_DEPS_PATH=../../deps mix compile --warnings-as-errors
       - name: Test without the Quill harness
         if: matrix.lane == 'oldest'
         run: mix test --exclude quill

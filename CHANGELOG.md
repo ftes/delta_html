@@ -6,6 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Fixed
+- Preserve the first value of repeated options, including `link_sanitization`.
 - Apply block formatting to the line ending at each newline, even in multiline inserts. Normalize CRLF and CR line breaks.
 - Preserve list boundaries when checklists skip indentation levels or return to an earlier level.
 - Skip unsupported embeds without leaving empty formatting or link wrappers.

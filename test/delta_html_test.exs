@@ -275,20 +275,10 @@ defmodule DeltaHtmlTest do
              "<ul><li>b1</li><li>b2<ul><li>b2.1<ul><li>b2.1.1</li></ul></li></ul><ol><li>n1.1</li></ol></li></ul><ol><li>n1</li><li>n2<ol><li><ol><li>n2.1.1</li></ol></li></ol></li></ol>"
   end
 
-  test "unregistered placeholders leave surrounding text intact" do
+  test "unregistered embeds leave surrounding text intact" do
     assert to_html([
              %{"attributes" => %{"bold" => true}, "insert" => "Dear "},
-             %{
-               "attributes" => %{"bold" => true},
-               "insert" => %{
-                 "mention" => %{
-                   "index" => "0",
-                   "denotationChar" => "+",
-                   "id" => "first_name",
-                   "value" => "First_name"
-                 }
-               }
-             },
+             %{"attributes" => %{"bold" => true}, "insert" => %{"unknown" => true}},
              %{"attributes" => %{"bold" => true}, "insert" => ","},
              %{"insert" => "\nthank you.\n"}
            ]) ==

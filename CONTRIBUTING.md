@@ -12,7 +12,8 @@ mix check             # Run mix lint and the full test suite
 
 Without Node.js, run `mix deps.get` and `mix test --exclude quill`. GitHub Actions runs
 this subset on the [oldest supported toolchain](.tool-versions.oldest) (Elixir 1.18 on
-OTP 27) and `mix check` on the current one. `mix precommit` is an alias for `mix check`.
+OTP 27). On the current toolchain it runs `mix check` and compiles the unpacked Hex
+package in production mode. `mix precommit` is an alias for `mix check`.
 
 For rendering changes, add a regression test. Tag tests that call the reference renderer
 in `quill_harness/` with `:quill`. Record user-facing changes under `[Unreleased]` in

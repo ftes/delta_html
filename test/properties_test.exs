@@ -107,7 +107,7 @@ defmodule DeltaHtml.PropertiesTest do
   end
 
   test "unregistered embeds and empty inserts are skipped before formatting" do
-    for insert <- ["", %{"mention" => nil}, %{"mention" => %{}}, %{"mention" => %{"id" => %{}, "denotationChar" => "@"}}] do
+    for insert <- ["", %{}, %{"unknown" => true}] do
       assert to_html([%{"insert" => insert, "attributes" => %{"italic" => true}}, %{"insert" => "\n"}]) == "<p></p>"
     end
   end
