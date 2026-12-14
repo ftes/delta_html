@@ -1,4 +1,6 @@
-name: Elixir CI
+name: CI
+
+# Hex's workload identity matches this filename and the release environment.
 
 on:
   push:

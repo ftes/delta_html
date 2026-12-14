@@ -24,7 +24,7 @@ in `quill_harness/` with `:quill`. Record user-facing changes under `[Unreleased
 One-time setup: restrict the GitHub `release` environment to `v*` tags. In
 [Hex package settings](https://hex.pm/packages/delta_html), enable staged publishing
 and add a [workload identity](https://hex.pm/docs/workload-identity) for owner
-`ftes`, repository `delta_html`, workflow `elixir.yml`, environment `release`.
+`ftes`, repository `delta_html`, workflow `ci.yml`, environment `release`.
 The workflow filename and environment must match exactly. No API key is needed.
 
 1. On green `main`, preview the version, installation examples and changelog changes
