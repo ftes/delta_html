@@ -1,0 +1,54 @@
+defmodule DeltaHtml.LinkPolicyTest do
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  import DeltaHtml.Generators
+
+  property "allowed links survive serialization as one attribute under both policies" do
+    check all(
+            prefix <- member_of(["HTTP://example.org/", "https://example.org/?q=", "mailto:a@example.org?body="]),
+            value <- text()
+          ) do
+      url = prefix <> value
+      assert link(url, :strict) == url
+      assert link(url, :quill) == url
+    end
+  end
+
+  property "only Quill mode keeps telephone and SMS links" do
+    check all(scheme <- member_of(~w(tel sms TEL SMS)), number <- integer(1..9_999_999)) do
+      url = "#{scheme}:+#{number}"
+      assert link(url, :quill) == url
+      assert link(url, :strict) == nil
+    end
+  end
+
+  property "unrecognized, encoded and malformed schemes fall back or lose their wrapper" do
+    check all(
+            prefix <-
+              member_of(["data:", "FTP:", "unknown:", "http%3A", "ℎttps:", "/relative/", "//", " https:", "h\ttps:"]),
+            value <- text()
+          ) do
+      assert link(prefix <> value, :quill) == "about:blank"
+      assert link(prefix <> value, :strict) == nil
+    end
+  end
+
+  test "missing destinations and non-string values follow the configured policy" do
+    for url <- ["https://", "http:", "mailto:", "tel:", "sms:", %{}, []] do
+      assert link(url, :quill) == "about:blank"
+      assert link(url, :strict) == nil
+    end
+  end
+
+  defp link(url, policy) do
+    [%{"insert" => "text", "attributes" => %{"link" => url}}]
+    |> DeltaHtml.to_html(link_sanitization: policy)
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.to_tree(sort_attributes: true)
+    |> case do
+      [{"p", [], ["text"]}] -> nil
+      [{"p", [], [{"a", [{"href", href}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], ["text"]}]}] -> href
+    end
+  end
+end
