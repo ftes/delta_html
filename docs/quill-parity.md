@@ -10,13 +10,17 @@ new list, even when both kinds use `<ul>`.
 ## Intentional differences
 
 - Blocks use inline styles by default. `quill_css: true` emits Quill classes and
-  keeps alignment and direction on list items. Inline font and size use styles.
+  keeps alignment and direction on list items, which Quill's `getSemanticHTML()`
+  omits. Font and size always use inline styles instead of Quill classes.
 - Quill replaces ordinary spaces with non-breaking spaces. DeltaHtml keeps the
   original text. Use `preserve_whitespace: true` to preserve spacing visually.
 - Quill may merge adjacent inline tags or nest them in a different order.
   DeltaHtml wraps each formatted insert independently.
-- Links require an explicit supported scheme. Unsupported embeds are skipped.
-  See the [security policy](security-policy.md).
+- Quill checks the protocol using a browser anchor, so `/help` can pass on an
+  HTTPS page. DeltaHtml requires an explicit scheme and a destination even in
+  `:quill` mode. See the [security policy](security-policy.md).
+- DeltaHtml skips unregistered embeds and has no built-in `code-block` format.
+  See [rendering options](rendering-options.md) for custom renderers.
 
 ## How we check this
 

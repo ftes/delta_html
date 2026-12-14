@@ -56,42 +56,47 @@ iex> DeltaHtml.to_html(
 "<p class=\"ql-align-center ql-direction-rtl ql-indent-2\">x</p>"
 ```
 
-This mode reuses Quill theme CSS. List indentation is always represented by nested lists.
-See the [Quill parity notes](docs/quill-parity.md) for intentional differences.
+Quill's stylesheet targets these classes inside `.ql-editor`. Supply that
+container and stylesheet or define your own rules. DeltaHtml emits neither.
 
 ## Supported Features
 
-### Inline
+Pass a document from `quill.getContents()` as JSON, a `%{"ops" => [...]}` map or a list of
+inserts. Apply edits first: `retain` and `delete` raise `ArgumentError`.
+Inline formats apply to content; block formats go on the terminating newline.
 
-- ✅ Background Color - background
-- ✅ Bold - bold
-- ✅ Color - color
-- ✅ Font - font (only `serif` and `monospace`)
-- ✅ Inline Code - code
-- ✅ Italic - italic
-- ✅ Link - link
-- ✅ Size - size (only `small`, `large`, and `huge`)
-- ✅ Strikethrough - strike
-- ✅ Superscript/Subscript - script
-- ✅ Underline - underline
+| Delta attribute | Supported values | HTML |
+| --- | --- | --- |
+| `bold`, `italic`, `underline`, `strike`, `code` | `true` | `<strong>`, `<em>`, `<u>`, `<s>`, `<code>` |
+| `script` | `super`, `sub` | `<sup>`, `<sub>` |
+| `font` | `serif`, `monospace` | Inline `font-family` |
+| `size` | `small`, `large`, `huge` | Inline `font-size` of `0.75em`, `1.5em`, `2.5em` |
+| `color`, `background` | Hex, names, numeric RGB(A) or HSL(A) | Inline `color` or `background-color` |
+| `link` | Explicit `http`, `https`, `mailto`, `tel`, `sms` by default | `<a>` (see below) |
+| `header` | Levels 1–6 | `<h1>`–`<h6>` |
+| `blockquote` | `true` | `<blockquote>` |
+| `list` | `ordered`, `bullet`, `checked`, `unchecked` | `<ol>` or `<ul>`; checklist state in `data-list` on `<li>` |
+| `align` | `center`, `right`, `justify` | `text-align` or `ql-align-*` |
+| `direction` | `rtl` | `direction: rtl` or `ql-direction-rtl` |
+| `indent` | Levels 1–8 | Nested lists; otherwise left padding of `2em` per level or a Quill class |
 
-### Block
+**Block styles.** `quill_css: true` switches alignment, direction and indentation
+from styles to classes. Lists always nest; only class mode keeps alignment and
+direction on list items. Inline styles stay the same in both modes.
 
-- ✅ Blockquote - blockquote
-- ✅ Header - header
-- ✅ Indent - indent
-- ✅ List - list
-- ✅ Text Alignment - align
-- ✅ Text Direction - direction
-- ❌ Code Block - code-block
-- ❌ Formula - formula (requires KaTeX)
-- ❌ Image - image
-- ❌ Video - video
+**Links.** Blocked links, including relative URLs, point to `about:blank` by
+default. `link_sanitization: :strict` also blocks `tel` and `sms` and removes
+the anchor from blocked links, keeping the content. An empty string creates
+no anchor in either mode. See the [security policy](docs/security-policy.md).
+
+**Limitations.** Unknown formats and `code-block` have no built-in renderer;
+their text remains. Unregistered embeds (including `image`, `video`, `formula`
+and `mention`) are skipped. See [Quill parity](docs/quill-parity.md) for
+differences from `getSemanticHTML()`.
 
 ## Plugins
 
-All embeds are opt-in. For example, to display names from `quill-mention`,
-register a renderer for the `mention` key:
+To display names from `quill-mention`, register a renderer for the `mention` key:
 
 ```elixir
 mention = fn
@@ -99,7 +104,9 @@ mention = fn
   _, _ -> nil
 end
 
+delta = [%{"insert" => %{"mention" => %{"value" => "Ada"}}}, %{"insert" => "\n"}]
 DeltaHtml.to_html(delta, plugins: [{:embed, "mention", mention}])
+# => "<p>Ada</p>"
 ```
 
 Each call can register inline and block embeds or custom text and paragraph
