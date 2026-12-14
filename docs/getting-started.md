@@ -4,12 +4,12 @@
 
 ## Installation
 
-Add to `mix.exs`:
+Use Elixir 1.18 or later. Add to `mix.exs`:
 
 ```elixir
 def deps do
   [
-    {:delta_html, "~> 0.5"}
+    {:delta_html, "~> 0.5.0"}
   ]
 end
 ```
@@ -25,6 +25,16 @@ You can pass:
 - a list of ops,
 - a `%{"ops" => [...]}` map,
 - or a JSON-encoded Delta document.
+
+Use string keys and insert operations, as returned by `quill.getContents()`.
+An edit Delta containing `retain` or `delete`, or a document with an invalid
+operation shape, raises `ArgumentError`. Invalid JSON raises `JSON.DecodeError`.
+
+Each newline ends a block, including when it shares an insert with text.
+For example, `%{"insert" => "Title\n", "attributes" => %{"header" => 2}}`
+renders the same heading as separate text and formatted newline operations.
+An unterminated final line becomes a paragraph. `[]` renders an empty string;
+a single newline renders `<p></p>`.
 
 ## Typical App Workflow (Quill + DeltaHtml)
 

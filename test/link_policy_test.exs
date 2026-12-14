@@ -34,11 +34,16 @@ defmodule DeltaHtml.LinkPolicyTest do
     end
   end
 
-  test "missing destinations and non-string values follow the configured policy" do
-    for url <- ["https://", "http:", "mailto:", "tel:", "sms:", %{}, []] do
+  test "blocked schemes, missing destinations and non-string values follow the configured policy" do
+    for url <- ["javascript:alert(1)", "not-a-url", "https://", "http:", "mailto:", "tel:", "sms:", %{}, []] do
       assert link(url, :quill) == "about:blank"
       assert link(url, :strict) == nil
     end
+  end
+
+  test "strict mode preserves other formatting when dropping a link" do
+    ops = [%{"insert" => "Call", "attributes" => %{"link" => "tel:123", "bold" => true}}]
+    assert DeltaHtml.to_html(ops, link_sanitization: :strict) == "<p><strong>Call</strong></p>"
   end
 
   defp link(url, policy) do

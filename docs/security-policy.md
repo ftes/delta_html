@@ -1,37 +1,34 @@
-# Security Policy
+# Security policy
 
-This guide documents link-related safety guarantees and tradeoffs in `DeltaHtml`.
+DeltaHtml renders supported Delta operations, not arbitrary HTML. Text, mention
+labels and attribute values are escaped by `LazyHTML.Tree.to_html/1`. Tags and
+attribute names come from the renderer.
 
-## Scope
+## Formatting and embeds
 
-`DeltaHtml` is an HTML renderer for Quill Delta content. It:
-- escapes rendered text and attributes via `LazyHTML`,
-- sanitizes link schemes,
-- and ignores unsupported embeds (`image`, `video`, `formula`, etc.).
+- Heading levels are limited to 1–6, indentation to 1–8 and alignment to
+  `center`, `right` or `justify`. Unsupported values are ignored.
+- Color and background accept a single token of up to 64 bytes: a hex color,
+  an alphabetic name or a numeric RGB(A) or HSL(A) function. The browser
+  interprets the color; extra declarations and URLs are excluded.
+- Mentions render as plain text using a string `denotationChar` and a nonempty
+  string or integer `id`. Malformed mentions and other embeds (including images,
+  videos and formulas) are skipped before formatting.
 
-It is not a full HTML sanitizer for arbitrary HTML input.
+## Links
 
-## Link Sanitization Modes
+Both policies check the prefix of the supplied string, case-insensitively.
+HTTP and HTTPS require `://` followed by the start of an authority; `mailto:`,
+`tel:` and `sms:` require a nonempty destination. This is a scheme policy,
+not full validation of hosts, addresses or telephone numbers.
 
-### Default: `link_sanitization: :quill`
+- `:quill` (default) accepts all five schemes. Other links fall back to `about:blank`.
+- `:strict` accepts only HTTP, HTTPS and mailto. Other links keep their contents
+  without an anchor.
 
-- Matches Quill-compatible behavior.
-- Allows `http|https|mailto|tel|sms`.
-- Invalid/malformed links are rendered as `about:blank`.
+Relative URLs are not resolved against a base URL. An empty string omits the
+anchor in either mode. All emitted links use `target="_blank"` with
+`rel="noopener noreferrer"`.
 
-### Strict: `link_sanitization: :strict`
-
-- Allows only `http|https|mailto`.
-- Invalid/malformed links are dropped.
-- Recommended for high-trust or compliance-heavy output policies.
-
-## Why `about:blank` Exists
-
-The default fallback preserves link markup while neutralizing dangerous schemes.
-If your product requires dropping questionable links entirely, use strict mode.
-
-## Recommended Deployment Practices
-
-- Prefer `:strict` where clickable fallback links are not desired.
-- Keep output rendering in a normal browser sandbox (no privileged webview settings).
-- Do not post-process output with unsafe string concatenation.
+Property tests parse the rendered HTML and check the link destination, attributes
+and text under both policies, including quoted, Unicode and encoded inputs.

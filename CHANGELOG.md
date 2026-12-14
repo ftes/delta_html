@@ -5,16 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- Apply block formatting to the line ending at each newline, even in multiline inserts. Normalize CRLF and CR line breaks.
+- Preserve list boundaries when checklists skip indentation levels or return to an earlier level.
+- Skip malformed mentions and unsupported embeds without leaving empty formatting or link wrappers.
+- Ignore out-of-range heading and indentation levels and prevent formatting values from introducing extra CSS declarations.
+- Apply the configured link fallback to empty destinations such as `https://`.
+
 ### Added
 - Added structured HexDocs guides (`docs/`) with grouped ExDoc navigation for getting started, rendering options, security policy, and Quill parity notes.
 - Added a concise "30 Seconds" quickstart section to README for first-time users.
 - Added explicit documentation of the Quill + Delta storage workflow (store Delta, rehydrate editor, render HTML for web/email output).
 
 ### Changed
+- Require Elixir 1.18 or later. Invalid document shapes and edit operations now raise `ArgumentError`.
 - Improved ExDoc configuration with guide grouping and source references for clearer hexdocs.pm output.
 - Tightened README opening paragraph so the HexDocs landing page states concrete workflow/value immediately.
 
-## [0.5.0] - 2026-02-28
+## [0.5.0] — 2026-02-28
 ### Added
 - `link_sanitization: :strict` option to allow only `http|https|mailto` and drop malformed/non-whitelisted links.
 - Checklist rendering support for `checked`/`unchecked` lists via `data-list` attributes.
@@ -31,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Emit valid nested list HTML by nesting child lists under parent list items.
 - Apply line-level attributes (align/indent/direction) consistently across block elements.
 
-## [0.4.0] - 2025-03-18
+## [0.4.0] — 2025-03-18
 ### Fixed
 - Deeply nested lists
 
@@ -43,14 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rename to `DeltaHtml.to_html`
 
 
-## [0.3.0] - 2025-03-17
+## [0.3.0] — 2025-03-17
 ### Added
 - Text alignment and indent
 
-## [0.2.0] - 2025-03-17
+## [0.2.0] — 2025-03-17
 ### Added
 - Sanitize links
 
-## [0.1.0] - 2025-03-16
+## [0.1.0] — 2025-03-16
 ### Added
 - Initial release

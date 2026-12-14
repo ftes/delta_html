@@ -11,7 +11,7 @@ Server-side renderer for Quill (Slab) [Delta](https://quilljs.com/docs/delta): k
 
 ```elixir
 # 1) Add dependency
-# {:delta_html, "~> 0.5"}
+# {:delta_html, "~> 0.5.0"}
 
 # 2) Convert Quill Delta to HTML
 DeltaHtml.to_html([
@@ -41,7 +41,7 @@ iex> DeltaHtml.to_html([%{"insert" => "word\n"}])
 
 # With whitespace preservation
 iex> DeltaHtml.to_html([%{"insert" => "a   b\tc\n"}], preserve_whitespace: true)
-"<div style=\"white-space: pre-wrap;\"><p>a   b\tc\n</p></div>"
+"<div style=\"white-space: pre-wrap;\"><p>a   b\tc</p></div>"
 ```
 
 ### Quill CSS Mode
@@ -56,7 +56,8 @@ iex> DeltaHtml.to_html(
 "<p class=\"ql-align-center ql-direction-rtl ql-indent-2\">x</p>"
 ```
 
-Note: this mode is intentionally not identical to Quill `getSemanticHTML()` for all attributes. Quill semantic output commonly uses inline styles for `align`/`direction`, while `quill_css: true` prefers classes for easier reuse of Quill theme CSS.
+This mode reuses Quill theme CSS. List indentation is always represented by nested lists.
+See the [Quill parity notes](docs/quill-parity.md) for intentional differences.
 
 ## Supported Features
 
@@ -109,26 +110,10 @@ The implementation is a fairly short single file, so copying and adapting it is 
   - WYSIWYG editor, e.g. [milkdown](https://milkdown.dev/)
   - HTML conversion: [earmark](https://hexdocs.pm/earmark)
 
-## Quill Parity Harness
+## Development
 
-The repository includes a JS harness under `quill_harness/` that renders Delta with Quill 2 (`getSemanticHTML`) and feeds parity checks in Elixir tests.
+Run `mix setup`, then `mix check`. The tests compare generated documents with Quill 2.0.3
+running in Node.js. Rendering in your application only needs Elixir.
+For the Elixir-only suite, run `mix deps.get` and `mix test --exclude quill`.
 
-```bash
-mix quill.setup
-mix test
-```
-
-## Development Checks
-
-```bash
-mix precommit
-```
-
-`mix precommit` runs:
-- `mix format --check-formatted`
-- `mix compile --warnings-as-errors`
-- `mix credo --strict`
-- `mix dialyzer`
-- `mix test --warnings-as-errors`
-
-Styler is configured as a formatter plugin and runs through `mix format` (not as a standalone Mix task).
+See [Contributing](https://github.com/ftes/delta_html/blob/main/CONTRIBUTING.md) for setup and releases.

@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-02-28T07:40:50Z
-updated_at: 2026-12-14T12:03:06Z
+updated_at: 2026-12-14T12:10:41Z
 ---
 
 Add property/fuzz coverage for link sanitization in both :quill and :strict modes.
@@ -14,4 +14,4 @@ Add property/fuzz coverage for link sanitization in both :quill and :strict mode
 - [x] Identify URL input classes to fuzz (schemes, malformed, encoded, quotes, unicode)
 - [x] Add property tests for :quill behavior invariants
 - [x] Add property tests for :strict behavior invariants
-- [ ] Document testing strategy and invariants in tests/docs
+- [x] Document testing strategy and invariants in tests/docs

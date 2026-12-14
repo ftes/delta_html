@@ -115,38 +115,6 @@ defmodule DeltaHtmlTest do
              ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>)
   end
 
-  test "link sanitization - allowed protocols" do
-    assert to_html([
-             %{"attributes" => %{"link" => "https://example.com"}, "insert" => "secure"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">secure</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "http://example.com"}, "insert" => "insecure"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="http://example.com" rel="noopener noreferrer" target="_blank">insecure</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "mailto:user@example.com"}, "insert" => "email"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="mailto:user@example.com" rel="noopener noreferrer" target="_blank">email</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "tel:+15551234567"}, "insert" => "tel"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="tel:+15551234567" rel="noopener noreferrer" target="_blank">tel</a></p>)
-
-    assert to_html([
-             %{"attributes" => %{"link" => "sms:+15551234567"}, "insert" => "sms"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="sms:+15551234567" rel="noopener noreferrer" target="_blank">sms</a></p>)
-  end
-
   test "link sanitization - blocked protocols" do
     assert to_html([
              %{"attributes" => %{"link" => "javascript:alert(1)"}, "insert" => "malicious"},
@@ -188,62 +156,6 @@ defmodule DeltaHtmlTest do
              %{"insert" => "\n"}
            ]) ==
              "<p>text</p>"
-  end
-
-  test "strict link sanitization allows only http/https/mailto and drops unsafe links" do
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "https://example.com"}, "insert" => "secure"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">secure</a></p>)
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "mailto:user@example.com"}, "insert" => "email"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             ~s(<p><a href="mailto:user@example.com" rel="noopener noreferrer" target="_blank">email</a></p>)
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "tel:+15551234567"}, "insert" => "tel"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>tel</p>"
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "sms:+15551234567"}, "insert" => "sms"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>sms</p>"
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "javascript:alert(1)"}, "insert" => "bad"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>bad</p>"
-
-    assert to_html(
-             [
-               %{"attributes" => %{"link" => "not-a-url"}, "insert" => "bad"},
-               %{"insert" => "\n"}
-             ],
-             link_sanitization: :strict
-           ) ==
-             "<p>bad</p>"
   end
 
   test "link attribute values are escaped to prevent quote injection" do
