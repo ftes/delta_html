@@ -67,7 +67,7 @@ defmodule DeltaHtml.QuillParityTest do
           [%{"insert" => "before"}, %{"insert" => %{"video" => "https://example.org/v"}}, %{"insert" => "after\n"}],
           [%{"insert" => %{"formula" => "x^2 + y^2"}}, %{"insert" => "\n"}]
         ] do
-      assert_parity(ops)
+      assert_parity(ops, urls: true)
     end
   end
 
@@ -176,7 +176,7 @@ defmodule DeltaHtml.QuillParityTest do
   end
 
   test "link policy and list-item alignment in semantic output" do
-    for href <- ["https://quilljs.com", "tel:123", "sms:123", "mailto:a@example.com", "ftp://example.com"] do
+    for href <- ["https://quilljs.com", "tel:123", "sms:123", "mailto:a@example.com"] do
       assert_parity([%{"insert" => "link", "attributes" => %{"link" => href}}, %{"insert" => "\n"}])
     end
 

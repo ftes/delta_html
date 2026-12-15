@@ -5,10 +5,7 @@ built-in renderers choose the tags and attribute names. When displaying
 user submissions, decide which links and remote images to allow:
 
 ```elixir
-DeltaHtml.to_html(delta,
-  link_sanitization: :strict,
-  plugins: [{:embed, "image", fn _, _ -> nil end}]
-)
+DeltaHtml.to_html(delta, urls: false)
 ```
 
 ## Limit document size before rendering
@@ -34,31 +31,53 @@ and tags and formatting add more. There is no hard output size limit.
 
 ## Links
 
-`link_sanitization` controls the inline `link` format:
+`urls:` controls the built-in renderers. The defaults are:
 
-| Policy | Allowed schemes | Blocked destination |
+| Type | Supported schemes | Default |
 | --- | --- | --- |
-| `:quill` (default) | `http`, `https`, `mailto`, `tel`, `sms` | Link to `about:blank` |
-| `:strict` | `http`, `https`, `mailto` | Keep content without the anchor |
+| `link` | `http`, `https`, `mailto`, `tel`, `sms` | Enabled |
+| `video` | `http`, `https` | Enabled as a link |
+| `image` | `http`, `https` | Disabled |
 
-Both policies block relative URLs and omit the anchor for an empty string.
-Links open with `target="_blank"` and `rel="noopener noreferrer"`.
+The renderer checks `URI.new/1` and the scheme before applying your rule.
+HTTP(S) requires a host, a port in 1–65,535 and no user information.
+Other supported schemes require a nonempty path without an authority.
+Encode spaces and other characters that aren't valid in a URI. A valid URI
+doesn't establish the identity or trustworthiness of a site.
 
-The check is case-insensitive and covers the prefix only. HTTP(S) requires
-`://` and the start of an authority. Other schemes require a nonempty
-destination. Hosts, addresses and phone numbers aren't verified.
+Rejected links keep their formatted content. Rejected embeds disappear.
+Inline links open with `target="_blank"` and `rel="noopener noreferrer"`.
+
+Prefer a predicate on the parsed URI. The HTTP(S) host retains its original
+case; `mailto`, `tel` and `sms` have a `nil` host. Return `true` to allow a destination:
+
+```elixir
+DeltaHtml.to_html(delta, urls: [
+  image: &(&1.scheme == "https" and &1.host == "cdn.example.org" and &1.port == 443),
+  link: &(&1.scheme in ~w(http https mailto)),
+  video: false
+])
+```
+
+Omitted types keep their defaults. A single global rule replaces **all**
+defaults, including the image rule. `true` allows every supported destination;
+`false` disables all three types. A regex matches the original URL string:
+
+```elixir
+DeltaHtml.to_html(delta, urls: &(&1.scheme == "https"))
+DeltaHtml.to_html(delta, urls: [image: ~r{\Ahttps://cdn\.example\.org/}])
+```
 
 ## Remote images
 
-Opening a page or email with an image can contact the image host. The example
-above suppresses all images. To allow specific hosts, check the URL in an
-image plugin and delegate accepted values to the
-[built-in renderer](rendering-options.md#reuse-a-registry).
+Opening a page or email with an image can contact the image host. DeltaHtml
+doesn't fetch URLs. If a PDF generator or preview service does, restrict its
+network access and check redirects there too.
 
 Images and videos require an HTTP(S) URI with a host. Relative and `data:`
 URLs are skipped. Image attributes are limited to string `alt` and positive
 integer `width` and `height` up to 99,999 (numbers or digit strings). Videos render as
-standalone links without a target. Neither embed uses `link_sanitization`.
+standalone links without a target.
 
 ## Styles and source text
 

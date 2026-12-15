@@ -47,7 +47,7 @@ Empty, multi-key and unregistered embed maps are skipped.
 
 | Key | Value | HTML |
 | --- | --- | --- |
-| `image` | Absolute HTTP(S) URL; optional `alt`, `width` and `height` attributes | Inline `<img>` |
+| `image` | Absolute HTTP(S) URL; optional `alt`, `width` and `height` attributes | Inline `<img>` when enabled with `urls: [image: true]` |
 | `video` | Absolute HTTP(S) URL | Standalone `<a>` showing the URL |
 | `formula` | Nonempty string | Inline `<span>` showing escaped source |
 

@@ -1,7 +1,8 @@
 # Customize the HTML
 
 Pass options as the second argument to `DeltaHtml.to_html/2`. You can combine
-options. If you repeat a key, the first value wins.
+options. If you repeat a top-level key, the first value wins. Repeated
+keys inside `urls:` raise `ArgumentError`.
 
 ## Preserve whitespace
 
@@ -35,9 +36,10 @@ nest, and inline fonts, sizes and colors still use styles. See
 
 ## Links
 
-Use `link_sanitization: :strict` to remove blocked anchors while keeping
-their content. The [link policy](security-policy.md#links) applies to inline
-links only.
+Use `urls: false` to omit links, images and videos while keeping linked text.
+Use `urls: [link: false]` to disable only inline links. Images are off by
+default. See [URL policies](security-policy.md#links) for URI predicates
+and per-type rules.
 
 ## Plugins
 
@@ -97,6 +99,12 @@ DeltaHtml.to_html(ops, registry: registry)
 The registry is immutable. `plugins:` applies last for one call. The last
 registration for a scope and name wins; inline and block embeds share names.
 Matching formats run in registration order. A replacement keeps its position.
+
+An image or video callback fetched from `DeltaHtml.Registry.new/0` checks the built-in
+URL format but does not inherit per-render `urls:` rules. If a custom plugin
+delegates to that callback, enforce your URL policy in the plugin first.
+Wrapping the built-in link callback also replaces its multiline repetition
+limit. Prefer `urls:` over a plugin for destination filtering.
 
 ## Group lines
 

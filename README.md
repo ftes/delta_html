@@ -22,6 +22,7 @@ DeltaHtml.to_html(delta)
 
 Pass the full document from `quill.getContents()` as JSON, a decoded map or
 the list of inserts. DeltaHtml doesn't apply edits (`retain` or `delete`).
+Images are opt-in: see [URL policies](docs/security-policy.md#links) before enabling them.
 
 ## Installation
 

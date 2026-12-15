@@ -18,9 +18,10 @@ expect differences in the markup even when the result looks the same.
 
 Quill checks links using a browser anchor, so `/help` can pass on an HTTPS
 page. DeltaHtml requires an explicit scheme and destination even with the
-default [link policy](security-policy.md#links).
+default [link policy](security-policy.md#links). Blocked links lose their
+anchor instead of pointing to `about:blank`.
 
-Images and videos require absolute HTTP(S) URLs. Videos become links and
+Images are disabled by default. Images and videos require absolute HTTP(S) URLs. Videos become links and
 formulas show their source. For custom embeds, register a matching
 [Elixir plugin](rendering-options.md#plugins) or the embed will be skipped.
 

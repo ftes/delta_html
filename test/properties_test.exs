@@ -60,7 +60,7 @@ defmodule DeltaHtml.PropertiesTest do
             value <- text()
           ) do
       embed = %{"insert" => %{type => prefix <> value}, "attributes" => %{"italic" => true}}
-      assert to_html([%{"insert" => "a"}, embed, %{"insert" => "b"}]) == "<p>ab</p>"
+      assert to_html([%{"insert" => "a"}, embed, %{"insert" => "b"}], urls: true) == "<p>ab</p>"
     end
   end
 
@@ -81,14 +81,14 @@ defmodule DeltaHtml.PropertiesTest do
       assert [
                {"p", [], [{"img", [{"alt", ^value}, {"src", ^src}, {"width", "12"}], []}, {"span", [], [^value]}]},
                {"pre", [{"data-language", ^value}], ["a < b\n"]}
-             ] = ops |> to_html() |> LazyHTML.from_fragment() |> LazyHTML.to_tree(sort_attributes: true)
+             ] = ops |> to_html(urls: true) |> LazyHTML.from_fragment() |> LazyHTML.to_tree(sort_attributes: true)
     end
   end
 
   test "malformed embeds leave no empty wrappers or block breaks" do
     for type <- ~w(image video formula), value <- [false, nil, "", %{}, [], 2] do
       embed = %{"insert" => %{type => value}, "attributes" => %{"bold" => true}}
-      assert to_html([%{"insert" => "a"}, embed, %{"insert" => "b"}]) == "<p>ab</p>"
+      assert to_html([%{"insert" => "a"}, embed, %{"insert" => "b"}], urls: true) == "<p>ab</p>"
     end
   end
 
@@ -97,7 +97,7 @@ defmodule DeltaHtml.PropertiesTest do
 
     for {small, large} <- [{99_999, 100_000}, {"99999", "100000"}, {99_999, Integer.pow(10, 1000)}] do
       op = Document.embed(:image, src, width: small, height: large)
-      assert to_html([op]) == ~s(<p><img src="#{src}" width="99999"/></p>)
+      assert to_html([op], urls: true) == ~s(<p><img src="#{src}" width="99999"/></p>)
     end
   end
 

@@ -1,8 +1,10 @@
 defmodule DeltaHtml.Formats do
   @moduledoc false
 
+  alias DeltaHtml.URLPolicy
+
   @sizes %{"small" => "0.75em", "large" => "1.5em", "huge" => "2.5em"}
-  @max_url_bytes 8192
+  @link_allowance 8192
   @link_bytes_per_text_byte 32
 
   # Inline order is innermost first, independent of JSON key order.
@@ -59,7 +61,7 @@ defmodule DeltaHtml.Formats do
   # relative to the insert, with room for a long URL on short text.
   def limit_link(%{"link" => url} = attrs, [_, _ | _] = parts, bytes, registry) when is_binary(url) do
     copies = Enum.count(parts, &(&1 != ""))
-    budget = @max_url_bytes + @link_bytes_per_text_byte * bytes
+    budget = @link_allowance + @link_bytes_per_text_byte * bytes
 
     if copies * byte_size(url) > budget and
          List.keyfind(registry.inline, "link", 0) == {"link", &link/3} do
@@ -71,19 +73,11 @@ defmodule DeltaHtml.Formats do
 
   def limit_link(attrs, _, _, _), do: attrs
 
-  defp link("", _, _), do: nil
-  defp link(url, _, _) when byte_size(url) > @max_url_bytes, do: nil
-
   defp link(url, node, opts) do
-    cond do
-      is_binary(url) and Regex.match?(~r"\A(?:https?://[^\s/?#]|mailto:\S)"i, url) -> anchor(url, node)
-      opts[:link_sanitization] == :strict -> nil
-      is_binary(url) and Regex.match?(~r"\A(?:tel|sms):\S"i, url) -> anchor(url, node)
-      true -> anchor("about:blank", node)
+    if URLPolicy.allowed?(url, :link, Keyword.get(opts, :urls, [])) do
+      {"a", [{"href", url}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], [node]}
     end
   end
-
-  defp anchor(url, node), do: {"a", [{"href", url}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], [node]}
 
   defp align(value, mode) when value in ~w(center right justify) do
     if mode == :class, do: "ql-align-#{value}", else: "text-align: #{value};"
@@ -124,8 +118,22 @@ defmodule DeltaHtml.Formats do
     {"pre", [{"data-language", language}], ["\n" | text]}
   end
 
-  defp image(url, attrs) do
-    if media_url?(url) do
+  # Bind per-render rules only to built-ins, preserving custom renderers and their arity.
+  def configure_media(registry, policy) do
+    registry
+    |> configure("image", &image/2, &image(&1, &2, policy))
+    |> configure("video", &video/2, &video(&1, &2, policy))
+  end
+
+  defp configure(registry, name, default, configured) do
+    case registry.embeds[name] do
+      {scope, ^default} -> put_in(registry.embeds[name], {scope, configured})
+      _ -> registry
+    end
+  end
+
+  defp image(url, attrs, rule \\ true) do
+    if URLPolicy.allowed?(url, :image, rule) do
       alt = if is_binary(attrs["alt"]), do: [{"alt", attrs["alt"]}], else: []
       dimensions = for name <- ~w(width height), value = attrs[name], dimension?(value), do: {name, to_string(value)}
       {"img", [{"src", url} | alt ++ dimensions], []}
@@ -136,16 +144,7 @@ defmodule DeltaHtml.Formats do
   defp dimension?(n) when is_binary(n) and byte_size(n) <= 5, do: Regex.match?(~r/\A[1-9][0-9]*\z/, n)
   defp dimension?(_), do: false
 
-  defp video(url, _), do: if(media_url?(url), do: {"a", [{"href", url}], [url]})
-
-  defp media_url?(url) when is_binary(url) and byte_size(url) <= @max_url_bytes do
-    case URI.new(url) do
-      {:ok, %URI{scheme: scheme, host: host}} when scheme in ~w(http https) and host not in [nil, ""] -> true
-      _ -> false
-    end
-  end
-
-  defp media_url?(_), do: false
+  defp video(url, _, rule \\ true), do: if(URLPolicy.allowed?(url, :video, rule), do: {"a", [{"href", url}], [url]})
 
   defp formula(value, _) when is_binary(value) and value != "", do: {"span", [], [value]}
   defp formula(_, _), do: nil

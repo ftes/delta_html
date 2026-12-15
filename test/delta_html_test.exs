@@ -92,7 +92,7 @@ defmodule DeltaHtmlTest do
              %{"attributes" => %{"link" => "javascript:alert(1)"}, "insert" => "malicious"},
              %{"insert" => "\n"}
            ]) ==
-             ~s(<p><a href="about:blank" rel="noopener noreferrer" target="_blank">malicious</a></p>)
+             "<p>malicious</p>"
 
     assert to_html([
              %{
@@ -101,19 +101,19 @@ defmodule DeltaHtmlTest do
              },
              %{"insert" => "\n"}
            ]) ==
-             ~s{<p><a href="mailto://foo@bar.com?body=&lt;script&gt;alert(&#39;Powned&#39;)&lt;/script&gt;" rel="noopener noreferrer" target="_blank">malicious</a></p>}
+             "<p>malicious</p>"
 
     assert to_html([
              %{"attributes" => %{"link" => "data:text/html,<script>alert(1)</script>"}, "insert" => "malicious"},
              %{"insert" => "\n"}
            ]) ==
-             ~s(<p><a href="about:blank" rel="noopener noreferrer" target="_blank">malicious</a></p>)
+             "<p>malicious</p>"
 
     assert to_html([
              %{"attributes" => %{"link" => "about:blank"}, "insert" => "safe-ish"},
              %{"insert" => "\n"}
            ]) ==
-             ~s(<p><a href="about:blank" rel="noopener noreferrer" target="_blank">safe-ish</a></p>)
+             "<p>safe-ish</p>"
   end
 
   test "link sanitization - malformed URLs" do
@@ -121,7 +121,7 @@ defmodule DeltaHtmlTest do
              %{"attributes" => %{"link" => "not-a-url"}, "insert" => "text"},
              %{"insert" => "\n"}
            ]) ==
-             ~s(<p><a href="about:blank" rel="noopener noreferrer" target="_blank">text</a></p>)
+             "<p>text</p>"
 
     assert to_html([
              %{"attributes" => %{"link" => ""}, "insert" => "text"},
@@ -130,26 +130,24 @@ defmodule DeltaHtmlTest do
              "<p>text</p>"
   end
 
-  test "link attribute values are escaped to prevent quote injection" do
+  test "links with unencoded quotes are rejected" do
     html =
       to_html([
         %{"attributes" => %{"link" => "https://example.com\" onclick=\"alert(1)"}, "insert" => "Link"},
         %{"insert" => "\n"}
       ])
 
-    assert html =~ "href=\"https://example.com&quot; onclick=&quot;alert(1)\""
-    refute html =~ "\" onclick=\""
+    assert html == "<p>Link</p>"
   end
 
-  test "link attribute values escape angle brackets and ampersands" do
+  test "link attribute values preserve encoded brackets and escape ampersands" do
     html =
       to_html([
-        %{"attributes" => %{"link" => "https://example.com?val=<test>&a=1&b=2"}, "insert" => "Link"},
+        %{"attributes" => %{"link" => "https://example.com?val=%3Ctest%3E&a=1&b=2"}, "insert" => "Link"},
         %{"insert" => "\n"}
       ])
 
-    assert html =~ "href=\"https://example.com?val=&lt;test&gt;&amp;a=1&amp;b=2\""
-    refute html =~ "href=\"https://example.com?val=<test>&a=1&b=2\""
+    assert html =~ "href=\"https://example.com?val=%3Ctest%3E&amp;a=1&amp;b=2\""
   end
 
   test "formula source is escaped as text" do
@@ -176,7 +174,7 @@ defmodule DeltaHtmlTest do
   end
 
   test "malicious image embed payload is dropped" do
-    assert to_html(line(embed(:image, "x\" onerror=\"alert(1)"))) ==
+    assert to_html(line(embed(:image, "x\" onerror=\"alert(1)")), urls: true) ==
              "<p></p>"
   end
 
