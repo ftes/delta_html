@@ -28,7 +28,7 @@ the list of inserts. DeltaHtml doesn't apply edits (`retain` or `delete`).
 Add DeltaHtml to `deps` in `mix.exs` (Elixir 1.18 or later):
 
 ```elixir
-{:delta_html, "~> 0.7.0"}
+{:delta_html, "~> 0.8.0"}
 ```
 
 Run `mix deps.get`, then try the example in `iex -S mix`. Or edit a document
