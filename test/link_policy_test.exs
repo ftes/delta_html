@@ -4,6 +4,8 @@ defmodule DeltaHtml.LinkPolicyTest do
 
   import DeltaHtml.Generators
 
+  alias DeltaHtml.Document
+
   test "oversized URLs are omitted without truncating their destinations" do
     url = String.pad_trailing("https://example.org/", 8192, "a")
 
@@ -57,9 +59,9 @@ defmodule DeltaHtml.LinkPolicyTest do
     end
   end
 
-  property "a URI predicate can exclude telephone and SMS links" do
-    check all(scheme <- member_of(~w(tel sms TEL SMS)), number <- integer(1..9_999_999)) do
-      url = "#{scheme}:+#{number}"
+  test "a URI predicate can exclude telephone and SMS links" do
+    for scheme <- ~w(tel sms TEL SMS) do
+      url = "#{scheme}:+1234567"
       assert link(url, true) == url
       assert link(url, link: &(&1.scheme in ~w(http https mailto))) == nil
     end
@@ -104,28 +106,45 @@ defmodule DeltaHtml.LinkPolicyTest do
     assert DeltaHtml.to_html(ops, urls: [link: false]) == "<p><strong>Call</strong></p>"
   end
 
-  test "global rules replace all defaults and per-type rules only affect their type" do
-    url = "https://example.org/a"
+  test "images stay disabled by default even when reusing a registry across renders" do
+    registry = DeltaHtml.Registry.new()
+    ops = Document.line(Document.embed(:image, "https://example.org/a"))
 
-    ops = [
-      %{"insert" => "x", "attributes" => %{"link" => url}},
-      %{"insert" => %{"image" => url}},
-      %{"insert" => %{"video" => url}}
-    ]
+    assert DeltaHtml.to_html(ops, registry: registry, urls: [image: true]) =~ "<img"
+    assert DeltaHtml.to_html(ops, registry: registry) == "<p></p>"
+    assert DeltaHtml.to_html(ops) == "<p></p>"
+  end
 
-    default = DeltaHtml.to_html(ops)
-    refute default =~ "<img"
-    assert length(:binary.matches(default, "<a ")) == 2
-    assert DeltaHtml.to_html(ops, urls: false) == "<p>x</p>"
-    all = DeltaHtml.to_html(ops, urls: true)
-    assert all =~ "<img"
-    assert all == DeltaHtml.to_html(ops, urls: &(&1.host == "example.org"))
-    assert all == DeltaHtml.to_html(ops, urls: [image: true])
+  property "global URL rules apply to links, images and videos alike" do
+    check all(url <- url(), label <- text()) do
+      for rule <- [true, ~r/example\.org/, &(&1.host == "example.org")] do
+        assert_policy(url, label, rule, link: true, image: true, video: true)
+      end
 
-    assert DeltaHtml.to_html(ops, urls: [image: ~r/example\.org/, link: false, video: false]) ==
-             ~s(<p>x<img src="#{url}"/></p>)
+      for rule <- [false, ~r|^https://other|, &(&1.host == "other")] do
+        assert_policy(url, label, rule, link: false, image: false, video: false)
+      end
+    end
+  end
 
-    assert DeltaHtml.to_html(ops, urls: ~r/other/) == "<p>x</p>"
+  property "per-type URL rules are independent and omitted rules keep their defaults" do
+    check all(url <- url(), label <- text(), link <- boolean(), image <- boolean(), video <- boolean()) do
+      rules = [link: link, image: if(image, do: ~r/example\.org/, else: false), video: fn _ -> video end]
+      assert_policy(url, label, rules, link: link, image: image, video: video)
+      assert_policy(url, label, [image: image], link: true, image: image, video: true)
+      assert_policy(url, label, [], link: true, image: false, video: true)
+    end
+  end
+
+  defp assert_policy(url, label, rules, link: link, image: image, video: video) do
+    ops = [Document.text(label, bold: true, link: url), Document.embed(:image, url), Document.embed(:video, url)]
+    anchor = {"a", [{"href", url}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], [label]}
+    strong = {"strong", [], [if(link, do: anchor, else: label)]}
+    images = if image, do: [{"img", [{"src", url}], []}], else: []
+    videos = if video, do: [{"a", [{"href", url}], [url]}], else: []
+
+    tree = ops |> DeltaHtml.to_html(urls: rules) |> LazyHTML.from_fragment() |> LazyHTML.to_tree(sort_attributes: true)
+    assert tree == [{"p", [], [strong | images]} | videos]
   end
 
   test "misconfigured rules fail before rendering" do

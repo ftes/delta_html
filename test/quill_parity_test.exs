@@ -21,7 +21,7 @@ defmodule DeltaHtml.QuillParityTest do
   end
 
   property "supported documents match Quill and survive Quill normalization" do
-    check all(ops <- document()) do
+    check all(ops <- quill_document()) do
       assert_parity(ops)
     end
   end

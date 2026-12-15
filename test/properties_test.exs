@@ -7,9 +7,11 @@ defmodule DeltaHtml.PropertiesTest do
 
   alias DeltaHtml.Document
 
-  property "list, envelope and JSON inputs produce the same HTML" do
+  property "builder output validates and rebuilding from ops preserves every insert" do
     check all(ops <- document()) do
-      envelope = %{"ops" => ops}
+      assert :ok = Document.validate(ops)
+      envelope = Document.document(ops)
+      assert envelope == %{"ops" => ops}
       expected = to_html(ops)
       assert to_html(envelope) == expected
       assert to_html(JSON.encode!(ops)) == expected
@@ -17,15 +19,52 @@ defmodule DeltaHtml.PropertiesTest do
     end
   end
 
+  property "nested fragments preserve order and payloads through JSON" do
+    leaf = one_of([fragment(), map(text(), &Document.line(&1, header: 2)), map(text(), &(&1 <> "\n"))])
+    fragments = tree(leaf, &list_of(&1, max_length: 4))
+
+    check all(parts <- list_of(fragments, max_length: 6)) do
+      ops = for part <- List.flatten(parts), part != "", do: if(is_binary(part), do: %{"insert" => part}, else: part)
+      doc = Document.document([parts, [[], "tail"]])
+      assert doc == %{"ops" => ops ++ [Document.text("tail"), Document.newline()]}
+      assert JSON.decode!(JSON.encode!(doc)) == doc
+      assert :ok = Document.validate(doc)
+    end
+  end
+
+  property "validation reports the first change at its position in the flattened document" do
+    check all(ops <- document(), index <- integer(0..length(ops)), change <- member_of(~w(retain delete))) do
+      {before, rest} = Enum.split(ops, index)
+      invalid = %{change => 1}
+      assert Document.validate(before ++ [invalid, %{} | rest]) == {:error, {index, :invalid_operation}}
+      assert_raise ArgumentError, fn -> Document.document([before, [invalid], rest]) end
+    end
+  end
+
+  property "mixed blocks preserve text, formula source and media in order" do
+    check all(ops <- document(), css <- boolean()) do
+      tree = ops |> to_html(urls: true, quill_css: css) |> LazyHTML.from_fragment() |> LazyHTML.to_tree()
+      assert Enum.flat_map(tree, &content/1) == Enum.flat_map(ops, &inserted/1)
+    end
+  end
+
+  # Text nodes can merge, but embeds must retain their types and positions.
+  defp content(text) when is_binary(text), do: String.to_charlist(text)
+  defp content({"img", [{"src", url}], []}), do: [%{"image" => url}]
+  defp content({"span", [], [source]}), do: [%{"formula" => source}]
+  defp content({"a", [{"href", url}], [url]}), do: [%{"video" => url}]
+  defp content({_, _, children}), do: Enum.flat_map(children, &content/1)
+
+  defp inserted(%{"insert" => "\n", "attributes" => %{"code-block" => _}}), do: [?\n]
+  defp inserted(%{"insert" => "\n"}), do: []
+  defp inserted(%{"insert" => text}) when is_binary(text), do: String.to_charlist(text)
+  defp inserted(%{"insert" => embed}), do: [embed]
+
   property "splitting at newlines preserves both inline and block formatting" do
-    check all(a <- text(), b <- text(), attrs <- block()) do
-      combined = [%{"insert" => a <> "\n" <> b <> "\n", "attributes" => Map.put(attrs, "bold", true)}]
-
-      lines = for value <- [a, b], do: Document.line(Document.text(value, bold: true), attrs)
-      split = Document.document(lines)
-
-      assert :ok = Document.validate(split)
-      assert to_html(combined) == to_html(split)
+    check all(values <- list_of(text(), min_length: 2, max_length: 8), formats <- inline(), attrs <- block()) do
+      combined = Document.text(Enum.join(values, "\n") <> "\n", Map.merge(formats, attrs))
+      lines = for value <- values, do: Document.line(Document.text(value, formats), attrs)
+      assert to_html([combined]) == to_html(Document.document(lines))
     end
   end
 
@@ -101,10 +140,8 @@ defmodule DeltaHtml.PropertiesTest do
     end
   end
 
-  property "unexpected JSON values in formatting attributes are ignored" do
-    invalid = one_of([constant(%{}), constant([]), constant(nil), constant(false), integer(-100..-1)])
-
-    check all(value <- invalid, css <- boolean()) do
+  test "unexpected JSON values in formatting attributes are ignored" do
+    for value <- [%{}, [], nil, false, -1, -100], css <- [false, true] do
       attrs = Map.new(~w(header indent align direction color background font size script list code-block), &{&1, value})
       ops = [%{"insert" => "X", "attributes" => attrs}, %{"insert" => "\n", "attributes" => attrs}]
       assert to_html(ops, quill_css: css) == "<p>X</p>"

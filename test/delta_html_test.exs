@@ -79,75 +79,25 @@ defmodule DeltaHtmlTest do
              "<p>a<strong>b</strong>c</p>"
   end
 
-  test "link" do
-    assert to_html([
-             %{"attributes" => %{"link" => "https://example.com"}, "insert" => "link"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><a href="https://example.com" rel="noopener noreferrer" target="_blank">link</a></p>)
+  test "links preserve encoded brackets and escape ampersands" do
+    url = "https://example.com?val=%3Ctest%3E&a=1&b=2"
+
+    assert to_html(line(text("link", link: url))) ==
+             ~s(<p><a href="https://example.com?val=%3Ctest%3E&amp;a=1&amp;b=2" rel="noopener noreferrer" target="_blank">link</a></p>)
   end
 
-  test "link sanitization - blocked protocols" do
-    assert to_html([
-             %{"attributes" => %{"link" => "javascript:alert(1)"}, "insert" => "malicious"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>malicious</p>"
-
-    assert to_html([
-             %{
-               "attributes" => %{"link" => "mailto://foo@bar.com?body=<script>alert('Powned')</script>"},
-               "insert" => "malicious"
-             },
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>malicious</p>"
-
-    assert to_html([
-             %{"attributes" => %{"link" => "data:text/html,<script>alert(1)</script>"}, "insert" => "malicious"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>malicious</p>"
-
-    assert to_html([
-             %{"attributes" => %{"link" => "about:blank"}, "insert" => "safe-ish"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>safe-ish</p>"
-  end
-
-  test "link sanitization - malformed URLs" do
-    assert to_html([
-             %{"attributes" => %{"link" => "not-a-url"}, "insert" => "text"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>text</p>"
-
-    assert to_html([
-             %{"attributes" => %{"link" => ""}, "insert" => "text"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>text</p>"
-  end
-
-  test "links with unencoded quotes are rejected" do
-    html =
-      to_html([
-        %{"attributes" => %{"link" => "https://example.com\" onclick=\"alert(1)"}, "insert" => "Link"},
-        %{"insert" => "\n"}
-      ])
-
-    assert html == "<p>Link</p>"
-  end
-
-  test "link attribute values preserve encoded brackets and escape ampersands" do
-    html =
-      to_html([
-        %{"attributes" => %{"link" => "https://example.com?val=%3Ctest%3E&a=1&b=2"}, "insert" => "Link"},
-        %{"insert" => "\n"}
-      ])
-
-    assert html =~ "href=\"https://example.com?val=%3Ctest%3E&amp;a=1&amp;b=2\""
+  test "blocked protocols, malformed URLs and unencoded quotes leave only the label" do
+    for url <- [
+          "javascript:alert(1)",
+          "mailto://foo@bar.com?body=<script>alert('Powned')</script>",
+          "data:text/html,<script>alert(1)</script>",
+          "about:blank",
+          "not-a-url",
+          "",
+          ~s|https://example.com" onclick="alert(1)|
+        ] do
+      assert to_html(line(text("label", link: url))) == "<p>label</p>", "Expected #{inspect(url)} to be blocked"
+    end
   end
 
   test "formula source is escaped as text" do
@@ -230,68 +180,24 @@ defmodule DeltaHtmlTest do
              "<p><strong>Dear </strong><strong>,</strong></p><p>thank you.</p>"
   end
 
-  test "color" do
-    assert to_html([
-             %{"attributes" => %{"color" => "#ff0000"}, "insert" => "red text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="color: #ff0000;">red text</span></p>)
+  test "inline styles use supported colors, fonts and sizes" do
+    for {attrs, style} <- [
+          {[color: "#ff0000"], "color: #ff0000"},
+          {[background: "#ffff00"], "background-color: #ffff00"},
+          {[font: "serif"], "font-family: serif"},
+          {[font: "monospace"], "font-family: monospace"},
+          {[size: "small"], "font-size: 0.75em"},
+          {[size: "large"], "font-size: 1.5em"},
+          {[size: "huge"], "font-size: 2.5em"}
+        ] do
+      assert to_html(line(text("text", attrs))) == ~s(<p><span style="#{style};">text</span></p>)
+    end
   end
 
-  test "background color" do
-    assert to_html([
-             %{"attributes" => %{"background" => "#ffff00"}, "insert" => "highlighted text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="background-color: #ffff00;">highlighted text</span></p>)
-  end
-
-  test "serif font" do
-    assert to_html([
-             %{"attributes" => %{"font" => "serif"}, "insert" => "serif text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="font-family: serif;">serif text</span></p>)
-  end
-
-  test "monospace font" do
-    assert to_html([
-             %{"attributes" => %{"font" => "monospace"}, "insert" => "monospace text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="font-family: monospace;">monospace text</span></p>)
-  end
-
-  test "unsupported font is ignored" do
-    assert to_html([
-             %{"attributes" => %{"font" => "Arial"}, "insert" => "Arial text"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>Arial text</p>"
-  end
-
-  test "small size" do
-    assert to_html([
-             %{"attributes" => %{"size" => "small"}, "insert" => "small text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="font-size: 0.75em;">small text</span></p>)
-  end
-
-  test "large size" do
-    assert to_html([
-             %{"attributes" => %{"size" => "large"}, "insert" => "large text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="font-size: 1.5em;">large text</span></p>)
-  end
-
-  test "huge size" do
-    assert to_html([
-             %{"attributes" => %{"size" => "huge"}, "insert" => "huge text"},
-             %{"insert" => "\n"}
-           ]) ==
-             ~s(<p><span style="font-size: 2.5em;">huge text</span></p>)
+  test "unsupported inline formats are ignored" do
+    for attrs <- [[font: "Arial"], [size: "medium"], [script: "invalid"]] do
+      assert to_html(line(text("text", attrs))) == "<p>text</p>"
+    end
   end
 
   test "indent with newlines" do
@@ -304,14 +210,6 @@ defmodule DeltaHtmlTest do
              ~s(<p>zero</p><p style="padding-left: 2em;">one</p><p style="padding-left: 4em;">two</p>)
   end
 
-  test "unsupported size is ignored" do
-    assert to_html([
-             %{"attributes" => %{"size" => "medium"}, "insert" => "medium text"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>medium text</p>"
-  end
-
   test "superscript" do
     assert to_html(line(["x", text("2", script: "super")])) ==
              "<p>x<sup>2</sup></p>"
@@ -320,14 +218,6 @@ defmodule DeltaHtmlTest do
   test "subscript" do
     assert to_html(line(["H", text("2", script: "sub"), "O"])) ==
              "<p>H<sub>2</sub>O</p>"
-  end
-
-  test "unsupported script value is ignored" do
-    assert to_html([
-             %{"attributes" => %{"script" => "invalid"}, "insert" => "text"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p>text</p>"
   end
 
   test "inline code" do
