@@ -43,6 +43,6 @@ in Quill and compare the Delta, HTML source and preview in the
 - [Check supported formats and embeds](docs/formats.md) and [differences from Quill](docs/quill-parity.md).
 - [Customize the HTML](docs/rendering-options.md) with Quill CSS, mentions or your own renderers.
 - [Render untrusted content](docs/security-policy.md) with a policy for links and remote images.
-- [Build and validate documents](docs/documents.md) in Elixir with `DeltaHtml.Document` (unreleased).
+- [Build and validate documents](docs/documents.md) in Elixir with `DeltaHtml.Document` (since 0.8.0).
 
 See [Contributing](https://github.com/ftes/delta_html/blob/main/CONTRIBUTING.md) for development and testing.
