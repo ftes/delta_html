@@ -18,6 +18,16 @@ defmodule DeltaHtml.LinkPolicyTest do
     end
   end
 
+  test "the repetition budget includes its boundary and counts URL bytes before escaping" do
+    # Two copies share 8,192 + 32 * 4 bytes.
+    url = String.pad_trailing("https://example.org/", 4160, "&")
+    op = fn href -> [%{"insert" => "x\ny\n", "attributes" => %{"link" => href}}] end
+    html = DeltaHtml.to_html(op.(url))
+    assert length(:binary.matches(html, "<a ")) == 2
+    assert html =~ "&amp;"
+    assert DeltaHtml.to_html(op.(url <> "a")) == "<p>x</p><p>y</p>"
+  end
+
   test "a repeated destination cannot overwhelm short lines, but text and formatting survive" do
     url = String.pad_trailing("https://example.org/", 1024, "a")
     attrs = %{"link" => url, "bold" => true}

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Fixed
 - Bound HTML expansion from links repeated across multiline inserts. Built-in renderers omit URLs over 8,192 bytes and image dimensions over 99,999.
+- Avoid reprocessing unknown attribute names on every line of a multiline insert.
 
 ## [0.8.0] — 2026-12-15
 ### Added

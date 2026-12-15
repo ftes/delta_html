@@ -139,6 +139,20 @@ defmodule DeltaHtml.PluginsTest do
              ~s(<aside class="ql-align-center"><em><mark><strong>A</strong></mark></em></aside>)
   end
 
+  test "only the selected block and registered custom formats wrap each line, in registry order" do
+    plugins = [
+      {:block, "paragraph", fn _, _ -> flunk("unexpected paragraph") end},
+      {:block, "aside", fn true, node -> {"aside", [], [node]} end},
+      {:block, "section", fn true, node -> {"section", [], [node]} end}
+    ]
+
+    attrs = %{"header" => 2, "blockquote" => true, "paragraph" => true, "section" => true, "aside" => true}
+    ops = [%{"insert" => "A\nB\n", "attributes" => attrs}]
+
+    assert to_html(ops, plugins: plugins) ==
+             "<section><aside><h2>A</h2></aside></section><section><aside><h2>B</h2></aside></section>"
+  end
+
   test "invalid registrations fail before rendering" do
     assert_raise ArgumentError, fn -> to_html([], plugins: [{:embed, "badge", &to_string/1}]) end
   end

@@ -3,6 +3,7 @@ defmodule DeltaHtml.Formats do
 
   @sizes %{"small" => "0.75em", "large" => "1.5em", "huge" => "2.5em"}
   @max_url_bytes 8192
+  @link_bytes_per_text_byte 32
 
   # Inline order is innermost first, independent of JSON key order.
   def defaults do
@@ -56,10 +57,11 @@ defmodule DeltaHtml.Formats do
 
   # A single link is serialized once per nonempty line. Bound total copies
   # relative to the insert, with room for a long URL on short text.
-  def limit_link(%{"link" => url} = attrs, parts, bytes, registry) when is_binary(url) do
+  def limit_link(%{"link" => url} = attrs, [_, _ | _] = parts, bytes, registry) when is_binary(url) do
     copies = Enum.count(parts, &(&1 != ""))
+    budget = @max_url_bytes + @link_bytes_per_text_byte * bytes
 
-    if copies * byte_size(url) > @max_url_bytes + 32 * bytes and
+    if copies * byte_size(url) > budget and
          List.keyfind(registry.inline, "link", 0) == {"link", &link/3} do
       Map.delete(attrs, "link")
     else

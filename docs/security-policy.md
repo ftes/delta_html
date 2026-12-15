@@ -19,18 +19,18 @@ documents. Choose it based on the largest documents your application needs
 and how many renders can run at once. `DeltaHtml.Document.validate/2` checks
 structure, not resource use.
 
-Rendering builds the HTML tree and returns a single string. A short insert
-with many line breaks can generate many elements. For a fixed built-in registry,
-rendering decoded documents takes work proportional to the input plus the
-generated HTML. This is not a memory limit. If your application permits large
-documents, also limit operation and line counts before rendering.
+Also limit operation and line counts before rendering untrusted documents.
+Even one short insert with many line breaks can generate many elements.
+Rendering builds the HTML tree and returns a single string, so both occupy
+memory during serialization.
 
 The built-ins skip image and video URLs over 8,192 bytes and remove inline
 links over that size, keeping their content. A multiline text insert produces
 one copy of its link URL per nonempty line. If those copies would total more
 than 8,192 bytes plus 32 times the insert's text size in bytes, all lines in
-that insert keep their content without the link. These bounds apply before
-HTML escaping.
+that insert keep their content without the link. This budget counts raw URL
+bytes, **not output bytes**. HTML escaping can expand a byte to six bytes,
+and tags and formatting add more. There is no hard output size limit.
 
 ## Links
 

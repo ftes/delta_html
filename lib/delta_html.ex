@@ -86,22 +86,14 @@ defmodule DeltaHtml do
 
   defp normalize(_, _), do: raise(ArgumentError, "expected a document Delta with insert operations")
 
-  defp normalize("", _, _), do: []
-  defp normalize("\n", attrs, _), do: [{:newline, attrs}]
-
   defp normalize(text, attrs, registry) when is_binary(text) do
-    case String.split(text, ["\r\n", "\r", "\n"]) do
-      [part] ->
-        [{part, attrs}]
+    parts = String.split(text, ["\r\n", "\r", "\n"])
+    attrs = Formats.limit_link(attrs, parts, byte_size(text), registry)
 
-      parts ->
-        attrs = Formats.limit_link(attrs, parts, byte_size(text), registry)
-
-        parts
-        |> Enum.intersperse(:newline)
-        |> Enum.reject(&(&1 == ""))
-        |> Enum.map(&{&1, attrs})
-    end
+    parts
+    |> Enum.intersperse(:newline)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(&{&1, attrs})
   end
 
   defp normalize(embed, attrs, registry) when is_map(embed) and map_size(embed) == 1 do
@@ -166,7 +158,7 @@ defmodule DeltaHtml do
         render_line("blockquote", true, body, attrs, opts)
 
       kind in ~w(ordered bullet checked unchecked) ->
-        classes = if opts[:quill_css], do: line_attrs(Map.delete(attrs, "indent"), opts), else: []
+        classes = if opts[:quill_css], do: line_attrs(attrs, opts, "indent"), else: []
         {:item, Formats.level(attrs["indent"]), kind, classes, body}
 
       group = Enum.find(registry.group, fn {name, _} -> name not in ["list", "code-block"] and attrs[name] end) ->
@@ -180,15 +172,25 @@ defmodule DeltaHtml do
 
   defp render_line(name, value, body, attrs, opts) do
     paragraph = {"p", line_attrs(attrs, opts), body}
-    formats = attrs |> Map.drop(~w(list paragraph header blockquote)) |> Map.put(name, value)
-    format(paragraph, formats, opts[:registry].block, [])
+
+    # Read only registered keys. Updating the shared map can rehash unknown keys on every line.
+    Enum.reduce(opts[:registry].block, paragraph, fn
+      {^name, render}, node -> render.(value, node) || node
+      {key, _}, node when key in ~w(list paragraph header blockquote) -> node
+      {key, render}, node when is_map_key(attrs, key) -> render.(attrs[key], node) || node
+      _, node -> node
+    end)
   end
 
-  defp line_attrs(attrs, opts) do
+  defp line_attrs(attrs, opts, except \\ nil) do
     mode = if opts[:quill_css], do: :class, else: :style
 
     parts =
-      for {name, fun} <- opts[:registry].attribute, Map.has_key?(attrs, name), part = fun.(attrs[name], mode), do: part
+      for {name, fun} <- opts[:registry].attribute,
+          name != except,
+          Map.has_key?(attrs, name),
+          part = fun.(attrs[name], mode),
+          do: part
 
     if parts == [], do: [], else: [{Atom.to_string(mode), Enum.join(parts, " ")}]
   end
@@ -240,10 +242,9 @@ defmodule DeltaHtml do
 
   defp inline({:embed, node, attrs}, opts), do: inline({node, attrs}, opts)
   defp inline({node, attrs}, _) when map_size(attrs) == 0, do: node
-  defp inline({node, attrs}, opts), do: format(node, attrs, opts[:registry].inline, opts)
 
-  defp format(node, attrs, formats, opts) do
-    for {name, fun} <- formats, Map.has_key?(attrs, name), reduce: node do
+  defp inline({node, attrs}, opts) do
+    for {name, fun} <- opts[:registry].inline, Map.has_key?(attrs, name), reduce: node do
       current ->
         result = if is_function(fun, 3), do: fun.(attrs[name], current, opts), else: fun.(attrs[name], current)
         result || current

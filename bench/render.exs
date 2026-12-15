@@ -2,6 +2,7 @@
 # Measure decoded input only. Build fixtures and encode their sizes outside the timed region.
 defmodule RenderBench do
   @moduledoc false
+
   def run do
     IO.puts("case,n,input_bytes,output_bytes,median_us")
 
@@ -12,7 +13,12 @@ defmodule RenderBench do
       measure("skipped embeds", n, List.duplicate(%{"insert" => %{"unknown" => true}}, n * 10))
       measure("nested list", n, [multiline(n, %{"list" => "bullet", "indent" => 8})])
       measure("linked lines", n, [multiline(n, %{"link" => "https://example.org"})])
+      measure("escaped link", n, [multiline(n, %{"link" => "https://example.org/" <> String.duplicate("&", 44)})])
       measure("growing link", n, [multiline(n, %{"link" => "https://example.org/" <> String.duplicate("a", n)})])
+
+      # Adding a paragraph key to 32 entries can change the BEAM map representation.
+      attrs = Map.new(1..31, &{"extra#{&1}", true})
+      measure("unknown attributes", n, [multiline(n, Map.put(attrs, String.duplicate("k", n), true))])
     end
   end
 
