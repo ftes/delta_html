@@ -62,9 +62,10 @@ defmodule DeltaHtml do
   """
   @spec to_html(String.t() | map() | [map()], [option()]) :: String.t()
   def to_html(delta, opts \\ []) do
+    URLPolicy.validate!(opts)
     registry = Keyword.get_lazy(opts, :registry, &Registry.new/0)
     registry = Registry.register(registry, Keyword.get(opts, :plugins, []))
-    registry = Formats.configure_media(registry, URLPolicy.rules(opts))
+    registry = Formats.configure_media(registry, Keyword.get(opts, :urls, []))
     opts = Keyword.put(opts, :registry, registry)
 
     delta

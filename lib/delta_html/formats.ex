@@ -74,7 +74,7 @@ defmodule DeltaHtml.Formats do
   def limit_link(attrs, _, _, _), do: attrs
 
   defp link(url, node, opts) do
-    if URLPolicy.allowed?(url, :link, URLPolicy.rules(opts).link) do
+    if URLPolicy.allowed?(url, :link, Keyword.get(opts, :urls, [])) do
       {"a", [{"href", url}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], [node]}
     end
   end
@@ -119,10 +119,10 @@ defmodule DeltaHtml.Formats do
   end
 
   # Bind per-render rules only to built-ins, preserving custom renderers and their arity.
-  def configure_media(registry, rules) do
+  def configure_media(registry, policy) do
     registry
-    |> configure("image", &image/2, &image(&1, &2, rules.image))
-    |> configure("video", &video/2, &video(&1, &2, rules.video))
+    |> configure("image", &image/2, &image(&1, &2, policy))
+    |> configure("video", &video/2, &video(&1, &2, policy))
   end
 
   defp configure(registry, name, default, configured) do

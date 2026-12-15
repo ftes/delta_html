@@ -4,22 +4,24 @@ defmodule DeltaHtml.URLPolicy do
   @defaults [image: false, video: true, link: true]
   @max_url_bytes 8192
 
-  def rules(opts) do
+  def validate!(opts) do
     if Keyword.has_key?(opts, :link_sanitization) do
       raise ArgumentError, "replace :link_sanitization with :urls"
     end
 
     case Keyword.get(opts, :urls, []) do
       rules when is_list(rules) ->
-        rules |> Keyword.validate!(@defaults) |> Map.new(fn {type, rule} -> {type, validate!(rule)} end)
+        rules |> Keyword.validate!(@defaults) |> Enum.each(fn {_, rule} -> validate_rule!(rule) end)
 
       rule ->
-        Map.from_keys(Keyword.keys(@defaults), validate!(rule))
+        validate_rule!(rule)
     end
   end
 
-  defp validate!(rule) when is_boolean(rule) or is_function(rule, 1) or is_struct(rule, Regex), do: rule
-  defp validate!(_), do: raise(ArgumentError, "expected a boolean, regex or unary URI predicate")
+  defp validate_rule!(rule) when is_boolean(rule) or is_function(rule, 1) or is_struct(rule, Regex), do: :ok
+  defp validate_rule!(_), do: raise(ArgumentError, "expected a boolean, regex or unary URI predicate")
+
+  def allowed?(url, type, rules) when is_list(rules), do: allowed?(url, type, Keyword.get(rules, type, @defaults[type]))
 
   def allowed?(_, _, false), do: false
 
