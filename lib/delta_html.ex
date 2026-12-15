@@ -12,11 +12,15 @@ defmodule DeltaHtml do
   alias DeltaHtml.Formats
   alias DeltaHtml.Plugins
   alias DeltaHtml.Registry
+  alias DeltaHtml.URLPolicy
+
+  @type url_rule :: boolean() | Regex.t() | (URI.t() -> boolean())
+  @type url_policy :: url_rule() | [image: url_rule(), video: url_rule(), link: url_rule()]
 
   @type option ::
           {:preserve_whitespace, boolean()}
           | {:quill_css, boolean()}
-          | {:link_sanitization, :quill | :strict}
+          | {:urls, url_policy()}
           | {:registry, Registry.t()}
           | {:plugins, [Plugins.registration()]}
 
@@ -42,10 +46,11 @@ defmodule DeltaHtml do
       Supply the stylesheet and `.ql-editor` wrapper. Defaults to `false`.
     * `:registry` - A reusable `DeltaHtml.Registry`. Defaults to the built-in renderers.
     * `:plugins` - Per-call registrations applied on top of the registry. See `DeltaHtml.Plugins`.
-    * `:link_sanitization` - `:quill` (default) accepts explicit HTTP, HTTPS, mailto,
-      tel and SMS links and falls back to `about:blank`. `:strict` accepts only
-      HTTP, HTTPS and mailto and drops the wrapper otherwise.
-      This option does not restrict images. See [Render untrusted content](security-policy.html).
+    * `:urls` - Controls built-in links and media. Defaults to
+      `[image: false, video: true, link: true]`. Set a boolean, a predicate on
+      `URI` structs or a regex on the original URL globally or per type.
+      A global rule replaces all three defaults, including the image rule.
+      See [Render untrusted content](security-policy.html).
 
   ## Examples
 
@@ -59,7 +64,9 @@ defmodule DeltaHtml do
   def to_html(delta, opts \\ []) do
     registry = Keyword.get_lazy(opts, :registry, &Registry.new/0)
     registry = Registry.register(registry, Keyword.get(opts, :plugins, []))
-    opts = Keyword.put(opts, :registry, registry)
+    rules = URLPolicy.rules(opts)
+    registry = Formats.configure_media(registry, rules)
+    opts = Keyword.merge(opts, registry: registry, url_rules: rules)
 
     delta
     |> ops()

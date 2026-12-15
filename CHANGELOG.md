@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+- **Breaking:** Images are opt-in. Use `urls: [image: true]` to enable HTTP(S) images or supply a URI predicate to restrict hosts.
+- **Breaking:** `urls:` replaces `link_sanitization:`. For the former strict scheme list, use `urls: [link: &(&1.scheme in ~w(http https mailto))]`. Blocked links keep their content without an anchor. URLs must parse as URIs; web URLs with credentials or invalid ports are rejected.
+
 ### Fixed
 - Bound HTML expansion from links repeated across multiline inserts. Built-in renderers omit URLs over 8,192 bytes and image dimensions over 99,999.
 - Avoid reprocessing unknown attribute names on every line of a multiline insert.

@@ -10,9 +10,11 @@
   if a custom block embed can end the document.
 - Put block formatting on the terminating newline. Use `quill_css: true` when
   the page loads Quill styles and `preserve_whitespace: true` to keep spacing.
-- Use `link_sanitization: :strict` to omit links outside HTTP, HTTPS and mailto.
-  The default also permits tel and SMS and substitutes `about:blank` for blocked links.
-- Images, videos and formula source render by default. Register other embeds, including mentions, per call with
+- Built-in links and video links are enabled; images are off. Use `urls: false`
+  to disable all three or `urls: [image: &(&1.host == "cdn.example.org")]`
+  to allow selected images. A global URI predicate or regex replaces all defaults.
+  Blocked links retain their text. Limit input bytes and lines before rendering.
+- Register other embeds, including mentions, per call with
   `plugins: [{:embed, "mention", &MyApp.render_mention/2}]`. The callback receives
   the embed value and attributes. Return text, a `LazyHTML.Tree` element or `nil`
   to skip the insert. Use fixed tag and attribute names and validate URLs yourself.

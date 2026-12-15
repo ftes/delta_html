@@ -35,9 +35,10 @@ nest, and inline fonts, sizes and colors still use styles. See
 
 ## Links
 
-Use `link_sanitization: :strict` to remove blocked anchors while keeping
-their content. The [link policy](security-policy.md#links) applies to inline
-links only.
+Use `urls: false` to omit links, images and videos while keeping linked text.
+Use `urls: [link: false]` to disable only inline links. Images are off by
+default. See [URL policies](security-policy.md#links) for URI predicates
+and per-type rules.
 
 ## Plugins
 
