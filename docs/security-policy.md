@@ -48,7 +48,8 @@ doesn't establish the identity or trustworthiness of a site.
 Rejected links keep their formatted content. Rejected embeds disappear.
 Inline links open with `target="_blank"` and `rel="noopener noreferrer"`.
 
-Prefer a predicate on the parsed URI. Return `true` to allow a destination:
+Prefer a predicate on the parsed URI. The HTTP(S) host retains its original
+case; `mailto`, `tel` and `sms` have a `nil` host. Return `true` to allow a destination:
 
 ```elixir
 DeltaHtml.to_html(delta, urls: [

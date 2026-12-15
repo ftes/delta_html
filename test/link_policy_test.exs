@@ -92,6 +92,13 @@ defmodule DeltaHtml.LinkPolicyTest do
     assert DeltaHtml.to_html(ops, urls: false, urls: true) == "<p>Call</p>"
   end
 
+  test "a delegated link renderer honors the options passed by the plugin" do
+    default = DeltaHtml.Registry.fetch!(DeltaHtml.Registry.new(), :inline, "link")
+    plugin = {:inline, "link", fn url, node, opts -> default.(url, node, Keyword.put(opts, :urls, false)) end}
+    ops = [%{"insert" => "x", "attributes" => %{"link" => "https://example.org"}}]
+    assert DeltaHtml.to_html(ops, plugins: [plugin], urls: true) == "<p>x</p>"
+  end
+
   test "disabling links preserves other formatting" do
     ops = [%{"insert" => "Call", "attributes" => %{"link" => "tel:123", "bold" => true}}]
     assert DeltaHtml.to_html(ops, urls: [link: false]) == "<p><strong>Call</strong></p>"

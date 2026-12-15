@@ -74,9 +74,7 @@ defmodule DeltaHtml.Formats do
   def limit_link(attrs, _, _, _), do: attrs
 
   defp link(url, node, opts) do
-    rules = Keyword.get_lazy(opts, :url_rules, fn -> URLPolicy.rules(opts) end)
-
-    if URLPolicy.allowed?(url, :link, rules.link) do
+    if URLPolicy.allowed?(url, :link, URLPolicy.rules(opts).link) do
       {"a", [{"href", url}, {"rel", "noopener noreferrer"}, {"target", "_blank"}], [node]}
     end
   end

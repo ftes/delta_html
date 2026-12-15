@@ -64,9 +64,8 @@ defmodule DeltaHtml do
   def to_html(delta, opts \\ []) do
     registry = Keyword.get_lazy(opts, :registry, &Registry.new/0)
     registry = Registry.register(registry, Keyword.get(opts, :plugins, []))
-    rules = URLPolicy.rules(opts)
-    registry = Formats.configure_media(registry, rules)
-    opts = Keyword.merge(opts, registry: registry, url_rules: rules)
+    registry = Formats.configure_media(registry, URLPolicy.rules(opts))
+    opts = Keyword.put(opts, :registry, registry)
 
     delta
     |> ops()

@@ -103,6 +103,8 @@ Matching formats run in registration order. A replacement keeps its position.
 An image or video callback fetched from `DeltaHtml.Registry.new/0` checks the built-in
 URL format but does not inherit per-render `urls:` rules. If a custom plugin
 delegates to that callback, enforce your URL policy in the plugin first.
+Wrapping the built-in link callback also replaces its multiline repetition
+limit. Prefer `urls:` over a plugin for destination filtering.
 
 ## Group lines
 
