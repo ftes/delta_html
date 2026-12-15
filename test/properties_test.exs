@@ -92,6 +92,15 @@ defmodule DeltaHtml.PropertiesTest do
     end
   end
 
+  test "image dimensions accept up to five digits without converting oversized integers" do
+    src = "https://example.org/a.png"
+
+    for {small, large} <- [{99_999, 100_000}, {"99999", "100000"}, {99_999, Integer.pow(10, 1000)}] do
+      op = Document.embed(:image, src, width: small, height: large)
+      assert to_html([op]) == ~s(<p><img src="#{src}" width="99999"/></p>)
+    end
+  end
+
   property "unexpected JSON values in formatting attributes are ignored" do
     invalid = one_of([constant(%{}), constant([]), constant(nil), constant(false), integer(-100..-1)])
 

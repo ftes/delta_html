@@ -57,7 +57,8 @@ validate([text("Tea")])
 An insert must contain nonempty text or a single-key embed. Embed and
 attribute maps need string keys. Validation reports the first invalid
 operation by zero-based index and requires a complete ending. It doesn't check
-[format support](formats.md), URLs or plugin-specific values.
+[format support](formats.md), URLs, plugin-specific values or
+[resource limits](security-policy.md#limit-document-size-before-rendering).
 
 ## End with a block embed
 

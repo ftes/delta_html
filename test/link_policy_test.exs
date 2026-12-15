@@ -4,6 +4,48 @@ defmodule DeltaHtml.LinkPolicyTest do
 
   import DeltaHtml.Generators
 
+  test "oversized URLs are omitted without truncating their destinations" do
+    url = String.pad_trailing("https://example.org/", 8192, "a")
+
+    for policy <- [:quill, :strict] do
+      assert link(url, policy) == url
+      assert link(url <> "a", policy) == nil
+    end
+
+    for type <- ~w(image video) do
+      assert DeltaHtml.to_html([%{"insert" => %{type => url}}]) =~ url
+      assert DeltaHtml.to_html([%{"insert" => %{type => url <> "a"}}]) == ""
+    end
+  end
+
+  test "the repetition budget includes its boundary and counts URL bytes before escaping" do
+    # Two copies share 8,192 + 32 * 4 bytes.
+    url = String.pad_trailing("https://example.org/", 4160, "&")
+    op = fn href -> [%{"insert" => "x\ny\n", "attributes" => %{"link" => href}}] end
+    html = DeltaHtml.to_html(op.(url))
+    assert length(:binary.matches(html, "<a ")) == 2
+    assert html =~ "&amp;"
+    assert DeltaHtml.to_html(op.(url <> "a")) == "<p>x</p><p>y</p>"
+  end
+
+  test "a repeated destination cannot overwhelm short lines, but text and formatting survive" do
+    url = String.pad_trailing("https://example.org/", 1024, "a")
+    attrs = %{"link" => url, "bold" => true}
+
+    for separator <- ["\n", "\r", "\r\n"] do
+      op = %{"insert" => String.duplicate("x" <> separator, 100), "attributes" => attrs}
+      assert DeltaHtml.to_html([op]) == String.duplicate("<p><strong>x</strong></p>", 100)
+
+      plugin = {:inline, "link", fn ^url, _ -> "custom" end}
+      assert DeltaHtml.to_html([op], plugins: [plugin]) =~ "<strong>custom</strong>"
+    end
+
+    # Blank lines don't generate anchors.
+    sparse = "a" <> String.duplicate("\n", 100) <> "b"
+    html = DeltaHtml.to_html([%{"insert" => sparse, "attributes" => attrs}])
+    assert length(:binary.matches(html, url)) == 2
+  end
+
   property "allowed links survive serialization as one attribute under both policies" do
     check all(
             prefix <- member_of(["HTTP://example.org/", "https://example.org/?q=", "mailto:a@example.org?body="]),
