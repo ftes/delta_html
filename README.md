@@ -1,5 +1,11 @@
 # DeltaHtml
 
+> **Renamed to [QuillDelta](https://github.com/ftes/quill_delta).** Development
+> continues there. Replace the old dependency with `{:quill_delta, "~> 0.9.0"}`
+> and rename `DeltaHtml` modules to `QuillDelta`. See the
+> [migration notes](https://github.com/ftes/quill_delta#migrating-from-delta_html)
+> for changes to images and links. Stored documents need no conversion.
+
 [![Hex.pm Version](https://img.shields.io/hexpm/v/delta_html)](https://hex.pm/packages/delta_html)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/delta_html/)
 [![License](https://img.shields.io/hexpm/l/delta_html.svg)](https://github.com/ftes/delta_html/blob/main/LICENSE.md)
