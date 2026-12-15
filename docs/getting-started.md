@@ -1,75 +1,63 @@
-# Getting Started
+# Render a Quill document
 
-`DeltaHtml` converts Quill (Slab) Delta operations into safe HTML on the server.
+## Save the full document
 
-## Installation
+When the user saves, send the result of
+[`quill.getContents()`](https://quilljs.com/docs/api#getcontents) to your server:
 
-Use Elixir 1.18 or later. Add to `mix.exs`:
-
-```elixir
-def deps do
-  [
-    {:delta_html, "~> 0.7.0"}
-  ]
-end
+```javascript
+const body = JSON.stringify(quill.getContents());
 ```
 
-## Basic Usage
+Store that JSON or its decoded map. To resume editing, pass the decoded
+document to `quill.setContents(document)`. The Delta from a `text-change`
+event describes only an edit. Even an insert-only edit can omit existing text.
+
+## Generate HTML
+
+After [installation](../README.md#installation), try a heading and a paragraph:
 
 ```elixir
-DeltaHtml.to_html([%{"insert" => "Hello\n"}])
-# => "<p>Hello</p>"
+json = ~S"""
+{"ops":[
+  {"insert":"Menu"},
+  {"insert":"\n","attributes":{"header":2}},
+  {"insert":"Tea & coffee\n"}
+]}
+"""
+
+DeltaHtml.to_html(json)
+# => "<h2>Menu</h2><p>Tea &amp; coffee</p>"
 ```
 
-You can pass:
-- a list of ops,
-- a `%{"ops" => [...]}` map,
-- or a JSON-encoded Delta document.
+Already decoded the JSON? Pass the string-keyed map or its `"ops"` list
+directly. `DeltaHtml.to_html/2` also accepts a JSON array of operations.
 
-Use string keys and insert operations, as returned by `quill.getContents()`.
-Edit operations (`retain` or `delete`) and invalid inserts such as numbers
-raise `ArgumentError`. Invalid JSON raises `JSON.DecodeError`.
-Images, videos and formulas have built-in renderers. Other embeds, including
-mentions, require a [plugin](rendering-options.md#plugins).
+Inline attributes such as `bold` apply to content. A block attribute such as
+`header` belongs to the newline **ending** the line. A single insert containing
+`"Menu\n"` with `header: 2` also works. Each extra newline makes another block.
+An empty list renders `""`; a lone newline renders `"<p></p>"`.
 
-[Run the interactive Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fdelta_html%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd)
-to compare the same document under different renderers on the main branch.
+## Display the result in Phoenix
 
-Each newline ends a block, including when it shares an insert with text.
-For example, `%{"insert" => "Title\n", "attributes" => %{"header" => 2}}`
-renders the same heading as separate text and formatted newline operations.
-An unterminated final line becomes a paragraph. `[]` renders an empty string;
-a single newline renders `<p></p>`.
+HEEx escapes strings by default. To display the generated tags, mark the
+renderer’s output as HTML in the body of your template:
 
-## Typical App Workflow (Quill + DeltaHtml)
-
-Use `DeltaHtml` as a rendering layer while keeping Delta as your stored format:
-
-1. User edits rich text in Quill on the frontend.
-2. Frontend sends Quill Delta JSON to backend.
-3. Backend stores Delta JSON (not pre-rendered HTML) in database.
-4. On next edit page load, backend sends Delta back and Quill rehydrates editor state.
-5. For display surfaces (web UI, email templates, exports), backend renders Delta to HTML with `DeltaHtml.to_html/2`.
-
-This pattern avoids dual-source drift (Delta + stale HTML) and keeps edit fidelity for future user changes.
-
-## Common Options
-
-```elixir
-DeltaHtml.to_html(delta, preserve_whitespace: true)
-DeltaHtml.to_html(delta, quill_css: true)
-DeltaHtml.to_html(delta, link_sanitization: :strict)
+```heex
+<article>{Phoenix.HTML.raw(DeltaHtml.to_html(@post.body))}</article>
 ```
 
-- `preserve_whitespace: true`: wraps output with `white-space: pre-wrap`.
-- `quill_css: true`: emits classes for block alignment, direction and indentation.
-- `link_sanitization: :strict`: keeps anchors only for explicit HTTP, HTTPS and mailto destinations.
+Only pass rendered HTML to `raw/1`. For user submissions, review the
+[link and image policies](security-policy.md), especially if you add plugins.
 
-## Recommended Defaults
+## Handle unexpected input
 
-- Web/email rendering with predictable output:
-  use default options (`quill_css: false`, `link_sanitization: :quill`).
-- Security-sensitive contexts:
-  consider `link_sanitization: :strict`.
-- Reusing Quill theme styles:
-  set `quill_css: true` and render inside `.ql-editor`. See [rendering options](rendering-options.md).
+Invalid JSON raises `JSON.DecodeError`. A bad document shape, `retain`,
+`delete` or a numeric insert raises `ArgumentError`. Rendering tolerates some
+incomplete input: trailing text without a newline becomes a paragraph, unknown
+formats leave the text intact and unregistered embeds disappear.
+
+To reject malformed documents before saving, see
+[Build and validate documents](documents.md) (unreleased). If content is
+missing from the HTML, check [Formats and embeds](formats.md) or
+[register a renderer](rendering-options.md#plugins).

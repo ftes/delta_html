@@ -3,6 +3,11 @@
 - Pass a document from `quill.getContents()` to `DeltaHtml.to_html/2` as JSON,
   a string-keyed map with `"ops"`, or a list of insert operations. Apply edits
   (`retain` and `delete`) to the document before rendering.
+- Build documents with `DeltaHtml.Document.document/2`, `line/2`, `text/2` and
+  `embed/3`. Use `DeltaHtml.Document.validate/2` on decoded data before storage
+  to check structure. Format values and embed payloads are application-defined.
+  Pass `block_embeds: [:divider]` to `document/2` and `validate/2`
+  if a custom block embed can end the document.
 - Put block formatting on the terminating newline. Use `quill_css: true` when
   the page loads Quill styles and `preserve_whitespace: true` to keep spacing.
 - Use `link_sanitization: :strict` to omit links outside HTTP, HTTPS and mailto.

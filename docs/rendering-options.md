@@ -1,117 +1,107 @@
-# Rendering Options
+# Customize the HTML
 
-`DeltaHtml.to_html/2` supports a small set of options that control output behavior.
-If an option appears more than once, the first value wins.
+Pass options as the second argument to `DeltaHtml.to_html/2`. You can combine
+options. If you repeat a key, the first value wins.
 
-## `preserve_whitespace`
+## Preserve whitespace
 
-When enabled, output is wrapped in:
-
-```html
-<div style="white-space: pre-wrap;">...</div>
-```
-
-Use this when preserving multiple spaces and tabs is important in rendered text.
-
-## `quill_css`
-
-- `false` (default): style-based block rendering (`text-align`, `direction`, `padding-left`).
-- `true`: class-based block rendering (`ql-align-*`, `ql-direction-rtl`, `ql-indent-*`).
-
-Quill's stylesheet scopes these classes to `.ql-editor`. Provide that wrapper
-or your own CSS. Neither mode changes inline font, size or color styles.
-
-Headers accept levels 1–6. Indents accept levels 1–8. Both also accept single-digit
-strings. Other levels are ignored. Lists use nesting for indentation in both modes.
-List-item alignment and direction are emitted only in class mode.
-
-## `link_sanitization`
-
-### `:quill` (default)
-
-- Allowed schemes: `http`, `https`, `mailto`, `tel`, `sms`
-- Unsupported schemes and missing destinations become `href="about:blank"`
-
-### `:strict`
-
-- Allowed schemes: `http`, `https`, `mailto`
-- Unsupported schemes and missing destinations lose the `<a>` tag; the text remains
-
-An empty link string never creates a link. See the [security policy](security-policy.md)
-for what is checked.
-
-## `plugins`
-
-Match the names your Quill editor stores in the Delta. Register Elixir callbacks
-for one render, for example:
+Browsers normally collapse runs of spaces and tabs. To keep them visible,
+wrap the entire fragment in a styled `<div>`:
 
 ```elixir
-plugins = [
-  {:inline, "highlight", fn
-    true, node -> {"mark", [], [node]}
-    _, _ -> nil
-  end},
-  {:block_embed, "divider", fn _, _ -> {"hr", [], []} end}
-]
-
-DeltaHtml.to_html([
-  %{"insert" => "Important", "attributes" => %{"highlight" => true}},
-  %{"insert" => %{"divider" => true}}
-], plugins: plugins)
-# => "<p><mark>Important</mark></p><hr/>"
+DeltaHtml.to_html([%{"insert" => "a   b\n"}], preserve_whitespace: true)
+# => "<div style=\"white-space: pre-wrap;\"><p>a   b</p></div>"
 ```
 
-Embed inserts must have exactly one key. Unregistered, empty and multi-key
-embed maps are skipped. Both embed callbacks receive the value and attributes:
+## Quill CSS
 
-- `:embed` returns text or an element. Inline formats apply to the result.
-- `:block_embed` returns a standalone element. It closes pending text as a
-  paragraph and interrupts lists. A following newline starts a separate line.
+By default, block formatting uses inline styles. To reuse Quill's stylesheet,
+load it on the page and put the output inside an element with class `ql-editor`.
+DeltaHtml supplies only the inner HTML:
 
-Use `:inline` for attributes on content, `:block` for line elements and
-`:attribute` for block classes or CSS declarations. Matching format callbacks
-run in registration order. A replacement keeps the original position, so
-overriding `bold` does not move it outside `italic`. Returning `nil` skips an
-embed or leaves the current inline or block node alone.
-See `DeltaHtml.Plugins` for signatures and the [security policy](security-policy.md)
-for handling untrusted values.
+```elixir
+ops = [%{"insert" => "Menu\n", "attributes" => %{"align" => "center"}}]
 
-## `registry`
+DeltaHtml.to_html(ops)
+# => "<p style=\"text-align: center;\">Menu</p>"
 
-Make a registry once and pass it to multiple renders. `DeltaHtml.Registry.new/0`
-starts with all built-ins. Register a callback or list with
-`DeltaHtml.Registry.register/2`. The last registration for a scope and name wins;
-inline and block embeds share a namespace. `plugins:` applies last, just for
-the current render. There is no process or application state.
+DeltaHtml.to_html(ops, quill_css: true)
+# => "<p class=\"ql-align-center\">Menu</p>"
+```
 
-To extend a built-in, capture it **before** replacing it. This example adds
-one font and keeps the existing behavior for every other value:
+This switches alignment, direction and indentation to classes. Lists still
+nest, and inline fonts, sizes and colors still use styles. See
+[Formats and embeds](formats.md) for all supported values.
+
+## Links
+
+Use `link_sanitization: :strict` to remove blocked anchors while keeping
+their content. The [link policy](security-policy.md#links) applies to inline
+links only.
+
+## Plugins
+
+Register a callback under the name your editor writes into the Delta. For
+example, display a `quill-mention` label as text:
+
+```elixir
+mention = fn
+  %{"value" => name}, _attrs when is_binary(name) -> name
+  _, _ -> nil
+end
+
+ops = [%{"insert" => %{"mention" => %{"value" => "Ada"}}}, %{"insert" => "\n"}]
+DeltaHtml.to_html(ops, plugins: [{:embed, "mention", mention}])
+# => "<p>Ada</p>"
+```
+
+Return text or an element tuple `{tag, attributes, children}`. Strings are
+escaped. Follow the [plugin safety guidelines](security-policy.md#plugins)
+when using values from a document.
+
+Choose the callback by where the format appears:
+
+- `:embed` receives the embed value and attributes. Inline formats wrap its result.
+- `:block_embed` receives the same arguments but interrupts lists and closes
+  pending text as a paragraph. For a divider, use
+  `{:block_embed, "divider", fn _, _ -> {"hr", [], []} end}`.
+- `:inline` wraps the current text or element. `:block` transforms a line element.
+- `:attribute` returns a CSS declaration or class according to the requested mode.
+- `:group` wraps consecutive lines in one element.
+
+See `DeltaHtml.Plugins` for callback signatures. Returning `nil` skips an
+embed or leaves the current inline or block node unchanged.
+
+## Reuse a registry
+
+Start with the built-ins and capture a callback before replacing it to keep
+the default behavior for other values:
 
 ```elixir
 alias DeltaHtml.Registry
 
 base = Registry.new()
 default_font = Registry.fetch!(base, :inline, "font")
+
 font = fn
   "brand", node -> {"span", [{"class", "brand"}], [node]}
   value, node -> default_font.(value, node)
 end
 
 registry = Registry.register(base, {:inline, "font", font})
-DeltaHtml.to_html([%{"insert" => "Hi", "attributes" => %{"font" => "brand"}}], registry: registry)
+ops = [%{"insert" => "Hi\n", "attributes" => %{"font" => "brand"}}]
+DeltaHtml.to_html(ops, registry: registry)
 # => "<p><span class=\"brand\">Hi</span></p>"
 ```
 
-### Lines and groups
+The registry is immutable. `plugins:` applies last for one call. The last
+registration for a scope and name wins; inline and block embeds share names.
+Matching formats run in registration order. A replacement keeps its position.
 
-`{:block, "header", callback}` gets the level and a paragraph with the line's
-attributes and content. `blockquote` and `paragraph` get `true` and a paragraph.
-For lists, `{:block, "list", callback}` gets the list kind and an `<li>` with
-nested lists attached. `{:group, "list", callback}` gets the kind and all items
-at that level. The core handles nesting and splits lists when the kind changes.
+## Group lines
 
-Use `:group` for consecutive lines sharing an attribute. The callback receives
-the first value and the lines, and returns one element:
+The group callback receives the first attribute value and all consecutive
+lines with that attribute, even if the value changes:
 
 ```elixir
 notice = fn _, lines -> {"aside", [], lines} end
@@ -120,13 +110,8 @@ DeltaHtml.to_html(ops, plugins: [{:group, "notice", notice}])
 # => "<aside><p>First</p><p>Second</p></aside>"
 ```
 
-`{:group, "code-block", callback}` gets the first language (`"plain"` for
-`true`) and plain paragraphs containing only source text. Adjacent code lines
-stay together even if the language changes. A regular newline ends the group.
-Code takes precedence over headings, quotes, lists and custom groups, in that order.
-
-## Option Interactions
-
-- `quill_css` only affects block-level formatting output.
-- `link_sanitization` only affects link attribute behavior.
-- Both options can be used together safely.
+Code takes precedence over headings, quotes, lists and custom groups, in
+that order. The `code-block` group gets the first language (`"plain"` for
+`true`) and plain paragraphs of source text. For `list`, the block callback
+gets one `<li>` with nested lists attached; the group callback gets the list
+kind and the items at that level.

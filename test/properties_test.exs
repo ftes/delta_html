@@ -5,6 +5,8 @@ defmodule DeltaHtml.PropertiesTest do
   import DeltaHtml
   import DeltaHtml.Generators
 
+  alias DeltaHtml.Document
+
   property "list, envelope and JSON inputs produce the same HTML" do
     check all(ops <- document()) do
       envelope = %{"ops" => ops}
@@ -19,11 +21,10 @@ defmodule DeltaHtml.PropertiesTest do
     check all(a <- text(), b <- text(), attrs <- block()) do
       combined = [%{"insert" => a <> "\n" <> b <> "\n", "attributes" => Map.put(attrs, "bold", true)}]
 
-      split =
-        Enum.flat_map([a, b], fn text ->
-          [%{"insert" => text, "attributes" => %{"bold" => true}}, %{"insert" => "\n", "attributes" => attrs}]
-        end)
+      lines = for value <- [a, b], do: Document.line(Document.text(value, bold: true), attrs)
+      split = Document.document(lines)
 
+      assert :ok = Document.validate(split)
       assert to_html(combined) == to_html(split)
     end
   end

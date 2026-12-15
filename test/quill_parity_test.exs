@@ -5,6 +5,8 @@ defmodule DeltaHtml.QuillParityTest do
   import DeltaHtml
   import DeltaHtml.Generators
 
+  alias DeltaHtml.Document
+
   @moduletag :quill
 
   setup_all do
@@ -21,6 +23,18 @@ defmodule DeltaHtml.QuillParityTest do
   property "supported documents match Quill and survive Quill normalization" do
     check all(ops <- document()) do
       assert_parity(ops)
+    end
+  end
+
+  test "built documents end exactly where Quill ends the last inline or block embed" do
+    for {embed, opts} <- [
+          {Document.embed(:image, "https://example.org/a.png"), []},
+          {Document.embed(:video, "https://example.org/v"), []},
+          {Document.embed(:divider, true), [block_embeds: [:divider]]}
+        ] do
+      %{"ops" => ops} = Document.document([Document.line("Title", header: 1), embed], opts)
+      assert %{"ops" => ^ops} = render(ops)
+      assert :ok = Document.validate(ops, opts)
     end
   end
 
