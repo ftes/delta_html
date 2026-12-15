@@ -69,6 +69,7 @@ defmodule DeltaHtml.DocumentTest do
           %{insert: "x"},
           %{"insert" => ""},
           %{"insert" => 1},
+          %{"insert" => ["x"]},
           %{"insert" => "x", "extra" => 1},
           %{"insert" => %{}},
           %{"insert" => %{image: "url"}},
@@ -78,6 +79,7 @@ defmodule DeltaHtml.DocumentTest do
           %{"insert" => "x", "attributes" => %{bold: true}}
         ] do
       assert validate(%{"ops" => [text("ok"), op, %{}]}) == {:error, {1, :invalid_operation}}
+      assert validate([text("ok"), op, newline()]) == {:error, {1, :invalid_operation}}
     end
   end
 

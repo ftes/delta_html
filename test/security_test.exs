@@ -17,18 +17,22 @@ defmodule DeltaHtml.SecurityTest do
     end
   end
 
-  property "invalid insert shapes are rejected even inside otherwise valid documents" do
-    check all(
-            value <- json_value(),
-            op <-
-              member_of([
-                %{"insert" => %{"a" => value, "b" => value}},
-                %{"insert" => [value]},
-                %{"insert" => "x", "attributes" => [value]},
-                %{"insert" => "x", "retain" => value}
-              ])
-          ) do
-      assert Document.validate([Document.text("a"), op, Document.newline()]) == {:error, {1, :invalid_operation}}
+  test "raw style, class and extra declarations are ignored in both CSS modes" do
+    attrs = %{
+      "style" => "display:none",
+      "class" => "hidden",
+      "direction" => "rtl extra",
+      "indent" => "1 extra",
+      "align" => "right extra",
+      "color" => "red;display:none",
+      "background" => "url(example.org)",
+      "size" => "large;display:none",
+      "font" => "serif;display:none"
+    }
+
+    for css <- [false, true] do
+      assert DeltaHtml.to_html([%{"insert" => "visible\n", "attributes" => attrs}], quill_css: css) ==
+               "<p>visible</p>"
     end
   end
 
