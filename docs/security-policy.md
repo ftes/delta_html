@@ -8,6 +8,10 @@ user submissions, decide which links and remote images to allow:
 DeltaHtml.to_html(delta, urls: false)
 ```
 
+Use the result as an HTML fragment in the body of a page. These checks
+apply only to the generated HTML. They do not change the stored Delta
+or control what the browser editor and other renderers load.
+
 ## Limit document size before rendering
 
 Enforce a byte limit on the **uncompressed request body before JSON decoding**,
