@@ -78,20 +78,19 @@ defmodule DeltaHtml.MixProject do
       extra_section: "GUIDES",
       extras: [
         "README.md": [title: "Overview"],
-        "docs/getting-started.md": [title: "Getting Started"],
-        "docs/rendering-options.md": [title: "Rendering Options"],
-        "docs/security-policy.md": [title: "Security Policy"],
-        "docs/quill-parity.md": [title: "Quill Parity Notes"],
+        "docs/getting-started.md": [title: "Render a Quill document"],
+        "docs/rendering-options.md": [title: "Customize the HTML"],
+        "docs/security-policy.md": [title: "Render untrusted content"],
+        "docs/documents.md": [title: "Build and validate documents"],
+        "docs/formats.md": [title: "Formats and embeds"],
+        "docs/quill-parity.md": [title: "Differences from Quill"],
         "CHANGELOG.md": [title: "Changelog"]
       ],
       groups_for_extras: [
-        "Getting Started": ["docs/getting-started.md"],
-        Guides: [
-          "docs/rendering-options.md",
-          "docs/security-policy.md",
-          "docs/quill-parity.md"
-        ],
-        Reference: ["CHANGELOG.md"]
+        Introduction: ["README.md", "docs/getting-started.md"],
+        Rendering: ["docs/rendering-options.md", "docs/security-policy.md"],
+        Documents: ["docs/documents.md"],
+        Reference: ["docs/formats.md", "docs/quill-parity.md", "CHANGELOG.md"]
       ]
     ]
   end

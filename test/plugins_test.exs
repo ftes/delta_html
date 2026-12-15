@@ -2,6 +2,7 @@ defmodule DeltaHtml.PluginsTest do
   use ExUnit.Case, async: true
 
   import DeltaHtml
+  import DeltaHtml.Document
 
   alias DeltaHtml.Registry
 
@@ -18,7 +19,7 @@ defmodule DeltaHtml.PluginsTest do
     end
 
     registry = Registry.register(base, {:inline, "font", custom})
-    ops = for name <- ~w(brand serif), do: %{"insert" => name, "attributes" => %{"font" => name, "bold" => true}}
+    ops = for name <- ~w(brand serif), do: text(name, font: name, bold: true)
 
     assert to_html(ops, registry: registry) ==
              ~s(<p><strong><span class="brand">brand</span></strong><strong><span style="font-family: serif;">serif</span></strong></p>)
@@ -30,8 +31,7 @@ defmodule DeltaHtml.PluginsTest do
   end
 
   test "replacing an embed can change its scope or suppress it before formatting" do
-    image = %{"insert" => %{"image" => "https://example.org/a"}, "attributes" => %{"bold" => true}}
-    ops = [%{"insert" => "A"}, image, %{"insert" => "B"}]
+    ops = [text("A"), embed(:image, "https://example.org/a", bold: true), text("B")]
     registry = Registry.register(Registry.new(), {:block_embed, "image", fn _, _ -> {"figure", [], []} end})
     assert to_html(ops, registry: registry) == "<p>A</p><figure></figure><p>B</p>"
     assert_raise KeyError, fn -> Registry.fetch!(registry, :embed, "image") end
@@ -44,7 +44,7 @@ defmodule DeltaHtml.PluginsTest do
       {:group, "list", fn "bullet", items -> {"ul", [{"class", "items"}], items} end}
     ]
 
-    ops = [%{"insert" => "x\n", "attributes" => %{"list" => "bullet", "indent" => 1}}]
+    ops = line("x", list: "bullet", indent: 1)
 
     assert to_html(ops, plugins: plugins) ==
              ~s(<ul class="items"><li><ul class="items"><li class="real">x</li></ul></li></ul>)
@@ -57,7 +57,7 @@ defmodule DeltaHtml.PluginsTest do
       {:attribute, "align", fn "center", :class -> "centered" end}
     ]
 
-    ops = [%{"insert" => "A\n", "attributes" => %{"blockquote" => true, "align" => "center"}}, %{"insert" => "B"}]
+    ops = document([line("A", blockquote: true, align: "center"), line("B")])
     assert to_html(ops, plugins: plugins, quill_css: true) == ~s(<aside class="centered">A</aside><div>B</div>)
   end
 
@@ -80,7 +80,7 @@ defmodule DeltaHtml.PluginsTest do
 
   test "mentions render only on calls that register a plugin" do
     mention = %{"denotationChar" => "@", "id" => 42, "value" => "Ada <L>"}
-    ops = [%{"insert" => %{"mention" => mention}, "attributes" => %{"bold" => true}}, %{"insert" => "\n"}]
+    ops = line(embed(:mention, mention, bold: true))
 
     label = fn %{"value" => value}, _ -> value end
     assert to_html(ops, plugins: [{:embed, "mention", label}]) == "<p><strong>Ada &lt;L&gt;</strong></p>"
@@ -91,11 +91,14 @@ defmodule DeltaHtml.PluginsTest do
   test "custom inline embeds receive attributes and compose with mentions, formatting and lists" do
     badge = fn value, %{"label" => label} -> {"span", [{"title", label}], [value]} end
 
-    ops = [
-      %{"insert" => %{"mention" => %{"value" => "Ada"}}},
-      %{"insert" => %{"badge" => "<admin>"}, "attributes" => %{"italic" => true, "label" => "A\"B"}},
-      %{"insert" => "\n", "attributes" => %{"list" => "bullet"}}
-    ]
+    ops =
+      line(
+        [
+          embed(:mention, %{"value" => "Ada"}),
+          embed(:badge, "<admin>", italic: true, label: "A\"B")
+        ],
+        list: "bullet"
+      )
 
     plugins = [{:embed, "mention", fn mention, _ -> mention["value"] end}, {:embed, "badge", badge}]
 
@@ -115,11 +118,11 @@ defmodule DeltaHtml.PluginsTest do
 
   test "a block embed closes pending text and breaks consecutive lists" do
     plugins = [{:block_embed, "divider", fn _, _ -> {"hr", [], []} end}]
-    divider = %{"insert" => %{"divider" => true}}
+    divider = embed(:divider, true)
     item = %{"insert" => "x\n", "attributes" => %{"list" => "ordered"}}
     assert to_html([item, divider, item], plugins: plugins) == "<ol><li>x</li></ol><hr/><ol><li>x</li></ol>"
-    assert to_html([%{"insert" => "x"}, divider], plugins: plugins) == "<p>x</p><hr/>"
-    assert to_html([divider, %{"insert" => "\n"}], plugins: plugins) == "<hr/><p></p>"
+    assert to_html([text("x"), divider], plugins: plugins) == "<p>x</p><hr/>"
+    assert to_html([divider, newline()], plugins: plugins) == "<hr/><p></p>"
   end
 
   test "formats wrap in registration order, preserving built-in formatting and block styles" do

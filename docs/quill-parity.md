@@ -1,46 +1,35 @@
-# Quill parity
+# Differences from Quill
 
-DeltaHtml renders a document, not a series of edits. Like Quill's
-[`deltaToRenderBlocks`](https://github.com/slab/quill/blob/v2.0.3/packages/quill/src/blots/scroll.ts#L322-L369),
-it uses the attributes on each newline to finish the current block.
-Lists follow [`convertListHTML`](https://github.com/slab/quill/blob/v2.0.3/packages/quill/src/core/editor.ts#L326-L361):
-a jump in depth creates empty parent items, and changing the list kind starts a
-new list, even when both kinds use `<ul>`.
+DeltaHtml renders the document returned by `quill.getContents()`. If you're
+switching from [`quill.getSemanticHTML()`](https://quilljs.com/docs/api#getsemantichtml),
+expect differences in the markup even when the result looks the same.
 
-## Intentional differences
+## Layout and styling
 
-- Blocks use inline styles by default. `quill_css: true` emits Quill classes and
-  keeps alignment and direction on list items, which Quill's `getSemanticHTML()`
-  omits. Font and size always use inline styles instead of Quill classes.
-- Quill replaces ordinary spaces with non-breaking spaces. DeltaHtml keeps the
-  original text. Use `preserve_whitespace: true` to preserve spacing visually.
+- Quill replaces ordinary spaces with non-breaking spaces. DeltaHtml keeps
+  the original text. Use `preserve_whitespace: true` to show repeated spaces.
 - Quill may merge adjacent inline tags or nest them in a different order.
   DeltaHtml wraps each formatted insert independently.
-- Quill checks the protocol using a browser anchor, so `/help` can pass on an
-  HTTPS page. DeltaHtml requires an explicit scheme and a destination even in
-  `:quill` mode. See the [security policy](security-policy.md).
-- Images and videos require absolute HTTP(S) URLs. DeltaHtml skips unregistered
-  embeds and escapes formula source and video URLs. See
-  [rendering options](rendering-options.md) for custom renderers.
+- Block styles default to inline CSS. [Quill CSS mode](rendering-options.md#quill-css)
+  also keeps alignment and direction on list items, which `getSemanticHTML()`
+  omits. Font and size always use inline styles.
 
-## How we check this
+## Links and embeds
 
-`mix setup` installs the pinned Quill 2.0.3 reference. `mix test --only quill`
-runs it in a persistent Node.js worker with jsdom. The worker calls `setContents`
-for each document and returns both `getSemanticHTML()` and `getContents().ops`.
-For code lines the harness supplies `innerText` from `textContent` because
-jsdom lacks browser layout. Quill uses KaTeX to create formulas, then exports
-their source text. A separate editor with a local registry checks overrides
-without changing the default editor.
+Quill checks links using a browser anchor, so `/help` can pass on an HTTPS
+page. DeltaHtml requires an explicit scheme and destination even with the
+default [link policy](security-policy.md#links).
 
-We compare HTML trees for generated documents, accounting for Quill's space
-encoding and using class mode for block styles. We also check that rendering
-Quill's normalized operations gives the same output. Normalization alone would
-miss a rendering bug shared by both inputs.
+Images and videos require absolute HTTP(S) URLs. Videos become links and
+formulas show their source. For custom embeds, register a matching
+[Elixir plugin](rendering-options.md#plugins) or the embed will be skipped.
 
-The list test compares exact HTML for all 1,872 two- and three-item combinations
-of four list kinds at depths 0–2. A separate check compares the tags applied by
-all 32 combinations of boolean inline formats.
+## Compatibility testing
 
-To reproduce a failing property, run `mix test --seed N` with the reported seed.
-Keep the smallest failing Delta as a regression case.
+The test suite loads generated documents into Quill 2.0.3, compares HTML
+trees with `getSemanticHTML()` and checks that rendering the normalized
+`getContents().ops` gives the same result. It also checks list nesting,
+changes of list kind and combinations of inline formats.
+
+To run the comparison locally, see
+[Contributing](https://github.com/ftes/delta_html/blob/main/CONTRIBUTING.md).

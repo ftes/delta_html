@@ -2,6 +2,7 @@ defmodule DeltaHtmlTest do
   use ExUnit.Case, async: true
 
   import DeltaHtml
+  import DeltaHtml.Document
 
   doctest DeltaHtml
 
@@ -48,62 +49,33 @@ defmodule DeltaHtmlTest do
   end
 
   test "heading" do
-    assert to_html([
-             %{"insert" => "Heading"},
-             %{"attributes" => %{"header" => 1}, "insert" => "\n"}
-           ]) ==
-             "<h1>Heading</h1>"
+    assert to_html(line("Heading", header: 1)) == "<h1>Heading</h1>"
   end
 
   test "bold" do
-    assert to_html([
-             %{"attributes" => %{"bold" => true}, "insert" => "bold"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p><strong>bold</strong></p>"
+    assert to_html(line(text("bold", bold: true))) == "<p><strong>bold</strong></p>"
   end
 
   test "italic" do
-    assert to_html([
-             %{"attributes" => %{"italic" => true}, "insert" => "italic"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p><em>italic</em></p>"
+    assert to_html(line(text("italic", italic: true))) == "<p><em>italic</em></p>"
   end
 
   test "underline" do
-    assert to_html([
-             %{"attributes" => %{"underline" => true}, "insert" => "underline"},
-             %{"insert" => "\n"}
-           ]) ==
-             "<p><u>underline</u></p>"
+    assert to_html(line(text("underline", underline: true))) == "<p><u>underline</u></p>"
   end
 
   test "underlined header" do
-    assert to_html([
-             %{"attributes" => %{"underline" => true}, "insert" => "Header"},
-             %{"attributes" => %{"header" => 1}, "insert" => "\n"}
-           ]) ==
+    assert to_html(line(text("Header", underline: true), header: 1)) ==
              "<h1><u>Header</u></h1>"
   end
 
   test "multiple inline formattings" do
-    assert to_html([
-             %{
-               "attributes" => %{"underline" => true, "italic" => true, "bold" => true},
-               "insert" => "multiple"
-             },
-             %{"insert" => "\n"}
-           ]) ==
+    assert to_html(line(text("multiple", underline: true, italic: true, bold: true))) ==
              "<p><u><em><strong>multiple</strong></em></u></p>"
   end
 
   test "consecutive inline formattings" do
-    assert to_html([
-             %{"insert" => "a"},
-             %{"attributes" => %{"bold" => true}, "insert" => "b"},
-             %{"insert" => "c\n"}
-           ]) ==
+    assert to_html(line(["a", text("b", bold: true), "c"])) ==
              "<p>a<strong>b</strong>c</p>"
   end
 
@@ -181,10 +153,7 @@ defmodule DeltaHtmlTest do
   end
 
   test "formula source is escaped as text" do
-    assert to_html([
-             %{"insert" => %{"formula" => "</span><img src=x onerror=alert(1)>"}},
-             %{"insert" => "\n"}
-           ]) ==
+    assert to_html(line(embed(:formula, "</span><img src=x onerror=alert(1)>"))) ==
              "<p><span>&lt;/span&gt;&lt;img src=x onerror=alert(1)&gt;</span></p>"
   end
 
@@ -199,7 +168,7 @@ defmodule DeltaHtmlTest do
 
   test "video is a standalone escaped link, even when surrounded by code blocks" do
     code = %{"insert" => "\n1 < 2\n", "attributes" => %{"code-block" => true}}
-    video = %{"insert" => %{"video" => "https://example.org/?a&b"}}
+    video = embed(:video, "https://example.org/?a&b")
     pre = "<pre data-language=\"plain\">\n\n1 &lt; 2\n</pre>"
 
     assert to_html([code, video, code]) ==
@@ -207,80 +176,49 @@ defmodule DeltaHtmlTest do
   end
 
   test "malicious image embed payload is dropped" do
-    assert to_html([
-             %{"insert" => %{"image" => "x\" onerror=\"alert(1)"}},
-             %{"insert" => "\n"}
-           ]) ==
+    assert to_html(line(embed(:image, "x\" onerror=\"alert(1)"))) ==
              "<p></p>"
   end
 
   test "numbered list" do
-    assert to_html([
-             %{"insert" => "1"},
-             %{"attributes" => %{"list" => "ordered"}, "insert" => "\n"},
-             %{"insert" => "2"},
-             %{"attributes" => %{"list" => "ordered"}, "insert" => "\n"}
-           ]) ==
+    assert to_html(document([line("1", list: "ordered"), line("2", list: "ordered")])) ==
              "<ol><li>1</li><li>2</li></ol>"
   end
 
   test "numbered list with indent" do
-    assert to_html([
-             %{"insert" => "1"},
-             %{"attributes" => %{"list" => "ordered"}, "insert" => "\n"},
-             %{"insert" => "a"},
-             %{"attributes" => %{"indent" => 1, "list" => "ordered"}, "insert" => "\n"}
-           ]) ==
+    assert to_html(document([line("1", list: "ordered"), line("a", list: "ordered", indent: 1)])) ==
              "<ol><li>1<ol><li>a</li></ol></li></ol>"
   end
 
   test "numbered list and bullet list" do
-    assert to_html([
-             %{"insert" => "1"},
-             %{"attributes" => %{"list" => "ordered"}, "insert" => "\n"},
-             %{"insert" => "x"},
-             %{"attributes" => %{"list" => "bullet"}, "insert" => "\n"}
-           ]) ==
+    assert to_html(document([line("1", list: "ordered"), line("x", list: "bullet")])) ==
              "<ol><li>1</li></ol><ul><li>x</li></ul>"
   end
 
   test "list item with alignment and direction" do
-    assert to_html([
-             %{"insert" => "rtl item"},
-             %{"attributes" => %{"align" => "right", "direction" => "rtl", "list" => "bullet"}, "insert" => "\n"}
-           ]) ==
+    assert to_html(line("rtl item", list: "bullet", align: "right", direction: "rtl")) ==
              "<ul><li>rtl item</li></ul>"
   end
 
   test "checklist list items" do
-    assert to_html([
-             %{"insert" => "todo"},
-             %{"attributes" => %{"list" => "checked"}, "insert" => "\n"},
-             %{"insert" => "todo-2"},
-             %{"attributes" => %{"list" => "unchecked"}, "insert" => "\n"}
-           ]) ==
+    assert to_html(document([line("todo", list: "checked"), line("todo-2", list: "unchecked")])) ==
              ~s(<ul><li data-list="checked">todo</li></ul><ul><li data-list="unchecked">todo-2</li></ul>)
   end
 
   test "deeply nested lists" do
-    assert to_html([
-             %{"insert" => "b1"},
-             %{"attributes" => %{"list" => "bullet"}, "insert" => "\n"},
-             %{"insert" => "b2"},
-             %{"attributes" => %{"list" => "bullet"}, "insert" => "\n"},
-             %{"insert" => "b2.1"},
-             %{"attributes" => %{"indent" => 1, "list" => "bullet"}, "insert" => "\n"},
-             %{"insert" => "b2.1.1"},
-             %{"attributes" => %{"indent" => 2, "list" => "bullet"}, "insert" => "\n"},
-             %{"insert" => "n1.1"},
-             %{"attributes" => %{"indent" => 1, "list" => "ordered"}, "insert" => "\n"},
-             %{"insert" => "n1"},
-             %{"attributes" => %{"list" => "ordered"}, "insert" => "\n"},
-             %{"insert" => "n2"},
-             %{"attributes" => %{"list" => "ordered"}, "insert" => "\n"},
-             %{"insert" => "n2.1.1"},
-             %{"attributes" => %{"indent" => 2, "list" => "ordered"}, "insert" => "\n"}
-           ]) ==
+    delta =
+      document([
+        line("b1", list: "bullet"),
+        line("b2", list: "bullet"),
+        line("b2.1", list: "bullet", indent: 1),
+        line("b2.1.1", list: "bullet", indent: 2),
+        line("n1.1", list: "ordered", indent: 1),
+        line("n1", list: "ordered"),
+        line("n2", list: "ordered"),
+        line("n2.1.1", list: "ordered", indent: 2)
+      ])
+
+    assert to_html(delta) ==
              "<ul><li>b1</li><li>b2<ul><li>b2.1<ul><li>b2.1.1</li></ul></li></ul><ol><li>n1.1</li></ol></li></ul><ol><li>n1</li><li>n2<ol><li><ol><li>n2.1.1</li></ol></li></ol></li></ol>"
   end
 
@@ -377,20 +315,12 @@ defmodule DeltaHtmlTest do
   end
 
   test "superscript" do
-    assert to_html([
-             %{"insert" => "x"},
-             %{"attributes" => %{"script" => "super"}, "insert" => "2"},
-             %{"insert" => "\n"}
-           ]) ==
+    assert to_html(line(["x", text("2", script: "super")])) ==
              "<p>x<sup>2</sup></p>"
   end
 
   test "subscript" do
-    assert to_html([
-             %{"insert" => "H"},
-             %{"attributes" => %{"script" => "sub"}, "insert" => "2"},
-             %{"insert" => "O\n"}
-           ]) ==
+    assert to_html(line(["H", text("2", script: "sub"), "O"])) ==
              "<p>H<sub>2</sub>O</p>"
   end
 
@@ -403,11 +333,7 @@ defmodule DeltaHtmlTest do
   end
 
   test "inline code" do
-    assert to_html([
-             %{"insert" => "This is "},
-             %{"attributes" => %{"code" => true}, "insert" => "inline code"},
-             %{"insert" => ".\n"}
-           ]) ==
+    assert to_html(line(["This is ", text("inline code", code: true), "."])) ==
              "<p>This is <code>inline code</code>.</p>"
   end
 

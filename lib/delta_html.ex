@@ -1,9 +1,12 @@
 defmodule DeltaHtml do
   @moduledoc """
-  Convert a Quill [Delta](https://quilljs.com/docs/delta) document to HTML.
+  Renders Quill [Delta](https://quilljs.com/docs/delta) documents as HTML.
 
-  Use `to_html/2` to render rich text for web pages and emails.
-  See the [README](readme.html) for usage, feature support, and alternatives.
+  Pass the full document from `quill.getContents()` to `to_html/2`.
+  See [Formats and embeds](formats.html) for built-ins and
+  [Customize the HTML](rendering-options.html) for plugins.
+
+  Use `DeltaHtml.Document` to build or validate a document in Elixir.
   """
 
   alias DeltaHtml.Formats
@@ -18,32 +21,39 @@ defmodule DeltaHtml do
           | {:plugins, [Plugins.registration()]}
 
   @doc """
-  Renders a list of insert operations, a map with an `"ops"` list, or either encoded as JSON.
+  Returns an HTML fragment as a string.
 
-  A newline ends a block and supplies its formatting. A final unterminated line
-  becomes a paragraph. Unsupported embeds and invalid formatting are ignored.
-  Raises `ArgumentError` for a change set or an invalid document shape.
+  Accepts a string-keyed `%{"ops" => [...]}` map, its list of insert operations,
+  or either encoded as JSON. Pass the whole document, including unchanged text.
+
+  Each newline supplies the block formatting for the line it ends.
+  Rendering tolerates a missing final newline and wraps trailing text in a
+  paragraph. Unknown formats leave the content intact; unknown embeds are skipped.
+
+  Raises `ArgumentError` for `retain`, `delete`, missing inserts or an invalid
+  document shape. Invalid JSON raises `JSON.DecodeError`. To check the structure
+  before rendering, pass decoded input to `DeltaHtml.Document.validate/1`.
 
   ## Options
 
     * `:preserve_whitespace` - Wrap the output in a div with `white-space: pre-wrap`.
       Defaults to `false`.
-    * `:quill_css` - Use Quill classes instead of inline styles for block formatting.
-      Defaults to `false`.
+    * `:quill_css` - Use Quill classes for alignment, direction and indentation.
+      Supply the stylesheet and `.ql-editor` wrapper. Defaults to `false`.
     * `:registry` - A reusable `DeltaHtml.Registry`. Defaults to the built-in renderers.
     * `:plugins` - Per-call registrations applied on top of the registry. See `DeltaHtml.Plugins`.
     * `:link_sanitization` - `:quill` (default) accepts explicit HTTP, HTTPS, mailto,
       tel and SMS links and falls back to `about:blank`. `:strict` accepts only
       HTTP, HTTPS and mailto and drops the wrapper otherwise.
-      See [Security policy](security-policy.html).
+      This option does not restrict images. See [Render untrusted content](security-policy.html).
 
   ## Examples
 
-      iex> DeltaHtml.to_html([%{"insert" => "word\\n"}])
-      "<p>word</p>"
+      iex> DeltaHtml.to_html(%{"ops" => [%{"insert" => "Tea & coffee\\n"}]})
+      "<p>Tea &amp; coffee</p>"
 
-      iex> DeltaHtml.to_html([%{"insert" => "word\\n"}], preserve_whitespace: true)
-      "<div style=\\"white-space: pre-wrap;\\"><p>word</p></div>"
+      iex> DeltaHtml.to_html([%{"insert" => "a   b\\n"}], preserve_whitespace: true)
+      "<div style=\\"white-space: pre-wrap;\\"><p>a   b</p></div>"
   """
   @spec to_html(String.t() | map() | [map()], [option()]) :: String.t()
   def to_html(delta, opts \\ []) do
