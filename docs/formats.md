@@ -51,5 +51,6 @@ Empty, multi-key and unregistered embed maps are skipped.
 | `video` | Absolute HTTP(S) URL | Standalone `<a>` showing the URL |
 | `formula` | Nonempty string | Inline `<span>` showing escaped source |
 
+See [URL length and repetition limits](security-policy.md#limit-document-size-before-rendering).
 Images can load [remote content](security-policy.md#remote-images).
 A video ends the current block. A newline immediately after it adds an empty paragraph.

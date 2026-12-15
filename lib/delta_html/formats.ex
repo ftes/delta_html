@@ -2,6 +2,7 @@ defmodule DeltaHtml.Formats do
   @moduledoc false
 
   @sizes %{"small" => "0.75em", "large" => "1.5em", "huge" => "2.5em"}
+  @max_url_bytes 8192
 
   # Inline order is innermost first, independent of JSON key order.
   def defaults do
@@ -53,7 +54,23 @@ defmodule DeltaHtml.Formats do
   defp color(_, _, _), do: nil
   defp span(node, property, value), do: {"span", [{"style", "#{property}: #{value};"}], [node]}
 
+  # A single link is serialized once per nonempty line. Bound total copies
+  # relative to the insert, with room for a long URL on short text.
+  def limit_link(%{"link" => url} = attrs, parts, bytes, registry) when is_binary(url) do
+    copies = Enum.count(parts, &(&1 != ""))
+
+    if copies * byte_size(url) > @max_url_bytes + 32 * bytes and
+         List.keyfind(registry.inline, "link", 0) == {"link", &link/3} do
+      Map.delete(attrs, "link")
+    else
+      attrs
+    end
+  end
+
+  def limit_link(attrs, _, _, _), do: attrs
+
   defp link("", _, _), do: nil
+  defp link(url, _, _) when byte_size(url) > @max_url_bytes, do: nil
 
   defp link(url, node, opts) do
     cond do
@@ -113,13 +130,13 @@ defmodule DeltaHtml.Formats do
     end
   end
 
-  defp dimension?(n) when is_integer(n), do: n > 0
-  defp dimension?(n) when is_binary(n), do: Regex.match?(~r/\A[1-9][0-9]*\z/, n)
+  defp dimension?(n) when is_integer(n), do: n in 1..99_999
+  defp dimension?(n) when is_binary(n) and byte_size(n) <= 5, do: Regex.match?(~r/\A[1-9][0-9]*\z/, n)
   defp dimension?(_), do: false
 
   defp video(url, _), do: if(media_url?(url), do: {"a", [{"href", url}], [url]})
 
-  defp media_url?(url) when is_binary(url) do
+  defp media_url?(url) when is_binary(url) and byte_size(url) <= @max_url_bytes do
     case URI.new(url) do
       {:ok, %URI{scheme: scheme, host: host}} when scheme in ~w(http https) and host not in [nil, ""] -> true
       _ -> false

@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- Bound HTML expansion from links repeated across multiline inserts. Built-in renderers omit URLs over 8,192 bytes and image dimensions over 99,999.
 
 ## [0.8.0] — 2026-12-15
 ### Added

@@ -11,6 +11,27 @@ DeltaHtml.to_html(delta,
 )
 ```
 
+## Limit document size before rendering
+
+Enforce a byte limit on the **uncompressed request body before JSON decoding**,
+including imports and uploads. Apply the same limit when saving generated
+documents. Choose it based on the largest documents your application needs
+and how many renders can run at once. `DeltaHtml.Document.validate/2` checks
+structure, not resource use.
+
+Rendering builds the HTML tree and returns a single string. A short insert
+with many line breaks can generate many elements. For a fixed built-in registry,
+rendering decoded documents takes work proportional to the input plus the
+generated HTML. This is not a memory limit. If your application permits large
+documents, also limit operation and line counts before rendering.
+
+The built-ins skip image and video URLs over 8,192 bytes and remove inline
+links over that size, keeping their content. A multiline text insert produces
+one copy of its link URL per nonempty line. If those copies would total more
+than 8,192 bytes plus 32 times the insert's text size in bytes, all lines in
+that insert keep their content without the link. These bounds apply before
+HTML escaping.
+
 ## Links
 
 `link_sanitization` controls the inline `link` format:
@@ -36,7 +57,7 @@ image plugin and delegate accepted values to the
 
 Images and videos require an HTTP(S) URI with a host. Relative and `data:`
 URLs are skipped. Image attributes are limited to string `alt` and positive
-integer `width` and `height` (numbers or digit strings). Videos render as
+integer `width` and `height` up to 99,999 (numbers or digit strings). Videos render as
 standalone links without a target. Neither embed uses `link_sanitization`.
 
 ## Styles and source text

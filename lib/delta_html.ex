@@ -86,12 +86,22 @@ defmodule DeltaHtml do
 
   defp normalize(_, _), do: raise(ArgumentError, "expected a document Delta with insert operations")
 
-  defp normalize(text, attrs, _) when is_binary(text) do
-    text
-    |> String.split(["\r\n", "\r", "\n"])
-    |> Enum.intersperse(:newline)
-    |> Enum.reject(&(&1 == ""))
-    |> Enum.map(&{&1, attrs})
+  defp normalize("", _, _), do: []
+  defp normalize("\n", attrs, _), do: [{:newline, attrs}]
+
+  defp normalize(text, attrs, registry) when is_binary(text) do
+    case String.split(text, ["\r\n", "\r", "\n"]) do
+      [part] ->
+        [{part, attrs}]
+
+      parts ->
+        attrs = Formats.limit_link(attrs, parts, byte_size(text), registry)
+
+        parts
+        |> Enum.intersperse(:newline)
+        |> Enum.reject(&(&1 == ""))
+        |> Enum.map(&{&1, attrs})
+    end
   end
 
   defp normalize(embed, attrs, registry) when is_map(embed) and map_size(embed) == 1 do
