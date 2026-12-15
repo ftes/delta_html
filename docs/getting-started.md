@@ -58,6 +58,6 @@ incomplete input: trailing text without a newline becomes a paragraph, unknown
 formats leave the text intact and unregistered embeds disappear.
 
 To reject malformed documents before saving, see
-[Build and validate documents](documents.md) (unreleased). If content is
+[Build and validate documents](documents.md). If content is
 missing from the HTML, check [Formats and embeds](formats.md) or
 [register a renderer](rendering-options.md#plugins).
