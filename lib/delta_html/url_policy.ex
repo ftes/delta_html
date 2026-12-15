@@ -41,7 +41,7 @@ defmodule DeltaHtml.URLPolicy do
   defp supported?(%URI{scheme: scheme, host: host, port: port, userinfo: nil}, _) when scheme in ~w(http https),
     do: host not in [nil, ""] and port in 1..65_535
 
-  defp supported?(%URI{scheme: scheme, authority: nil, path: path}, :link) when scheme in ~w(mailto tel sms),
+  defp supported?(%URI{scheme: scheme, host: nil, path: path}, :link) when scheme in ~w(mailto tel sms),
     do: path not in [nil, ""]
 
   defp supported?(_, _), do: false

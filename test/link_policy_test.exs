@@ -81,6 +81,12 @@ defmodule DeltaHtml.LinkPolicyTest do
     end
   end
 
+  test "non-web schemes cannot include an authority" do
+    for scheme <- ~w(mailto tel sms), host <- ["example.org", ""] do
+      assert link("#{scheme}://#{host}/123", fn _ -> flunk("unexpected authority") end) == nil
+    end
+  end
+
   test "appending defaults cannot override a URL policy" do
     ops = [%{"insert" => "Call", "attributes" => %{"link" => "tel:123"}}]
     assert DeltaHtml.to_html(ops, urls: false, urls: true) == "<p>Call</p>"
